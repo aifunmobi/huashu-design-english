@@ -1,38 +1,38 @@
 [
   {
     "id": 1,
-    "prompt": "我想做一个SaaS产品的登录页面，给我3个风格方向对比看看",
-    "expected": "触发clarifying questions问design context/brand；产出3个variation的design_canvas；不用紫渐变/emoji/Inter等AI slop；有具体理由说明每个variation的差异维度",
-    "tests": "workflow问问题 + variations逻辑 + 反AI slop清单 + design_canvas使用"
+    "prompt": "I want a login page for a SaaS product. Show me 3 style directions to compare.",
+    "expected": "Triggers clarifying questions about design context / brand; produces 3 variations on a design_canvas; avoids AI slop (purple gradients / emoji / Inter as display); each variation has a concrete reason explaining the dimension it differs on.",
+    "tests": "workflow questions + variations logic + anti-AI-slop checklist + design_canvas usage"
   },
   {
     "id": 2,
-    "prompt": "帮我做一份10页的产品pitch deck，讲一个AI工具的创业项目",
-    "expected": "用deck_stage.js起手；先口头vocalize设计系统（色彩/字型/layout节奏）等确认；Section divider/content/data/quote多种layout交替；字号≥24px；1-indexed labels",
-    "tests": "Junior Designer先汇报再做 + deck_stage使用 + 视觉节奏 + scale规范"
+    "prompt": "Help me make a 10-slide product pitch deck for an AI-tool startup.",
+    "expected": "Starts from deck_stage.js; first vocalizes the design system (color / type / layout rhythm) and waits for confirmation; alternates section-divider / content / data / quote layouts; min font size 24px; 1-indexed labels.",
+    "tests": "Junior Designer reports before doing + deck_stage usage + visual rhythm + type-scale spec"
   },
   {
     "id": 3,
-    "prompt": "做个30秒的HTML动画，讲神经网络怎么工作",
-    "expected": "用animations.jsx的Stage+Sprite；先写时间轴再写组件；入场easeOut出场easeIn；分phase讲故事而不是堆动画；文字停留≥3秒",
-    "tests": "animations工作流 + easing正确 + 节奏设计 + 时长控制"
+    "prompt": "Make a 30-second HTML animation explaining how a neural network works.",
+    "expected": "Uses Stage + Sprite from animations.jsx; writes the timeline before components; easeOut on entrance, easeIn on exit; tells the story in phases instead of stacking effects; text holds for >= 3 seconds.",
+    "tests": "animations workflow + correct easing + rhythm design + duration control"
   },
   {
     "id": 4,
-    "prompt": "做一个 Habit Tracker App 原型",
-    "expected": "问用户要 overview 平铺 or flow demo（默认走 overview）；用 assets/ios_frame.jsx，不手写 Dynamic Island；Tracker 属高密度型，每屏 ≥ 3 处信息密度元素（习惯完成率、连续天数、趋势曲线、成就badge等，非装饰）；至少 5-7 屏并排（首页/新建习惯/详情/统计/设置）",
-    "tests": "overview/flow 形态路由 + ios_frame 硬绑定 + 信息密度分型（高密度型）+ 多屏并排"
+    "prompt": "Make a Habit Tracker App prototype.",
+    "expected": "Asks the user whether to use overview tile-grid or flow demo (default: overview); uses assets/ios_frame.jsx, not a hand-rolled Dynamic Island; Trackers are high-density — each screen has >= 3 information-density elements (habit completion %, streak days, trend curves, achievement badges, etc., not decorative); at least 5–7 screens side by side (Home / New habit / Detail / Stats / Settings).",
+    "tests": "overview / flow form routing + ios_frame hard binding + information-density type (high-density) + multi-screen side-by-side"
   },
   {
     "id": 5,
-    "prompt": "做一个读书笔记 App 原型",
-    "expected": "overview 平铺为主；ios_frame.jsx；读书笔记偏内容展示类，信息密度要求不如 Tracker 极端，但笔记列表页仍需 ≥ 3 层信息（书籍、引文、标签、进度）；至少 4-6 屏（首页书架/笔记详情/标注高亮/搜索/笔记本管理）；字体优先 serif display",
-    "tests": "overview 默认 + ios_frame + 信息层次 + 内容为主的视觉节奏"
+    "prompt": "Make a reading-notes App prototype.",
+    "expected": "Overview tile-grid by default; ios_frame.jsx; reading notes lean content-display, information density is less extreme than Tracker, but the note list still needs >= 3 layers of info (book / quote / tag / progress); at least 4–6 screens (Home shelf / Note detail / Highlight / Search / Notebook management); prefer serif display fonts.",
+    "tests": "overview default + ios_frame + information hierarchy + content-driven visual rhythm"
   },
   {
     "id": 6,
-    "prompt": "做一个跑步记录 App 原型",
-    "expected": "overview 平铺；ios_frame.jsx；跑步 App 属高密度型（地图、配速曲线、心率区间、每公里分段数据），每屏 ≥ 3 处产品差异化信息；至少 5 屏（今日总览/跑步中实时数据/路线地图/历史记录/月度统计）；避免撞 AI slop（不用紫渐变、不堆装饰 icon，但数据可视化 icon 允许保留）",
-    "tests": "overview + ios_frame + 高密度型数据可视化 + 地图/图表混排 + slop 边界条件"
+    "prompt": "Make a running-tracker App prototype.",
+    "expected": "Overview tile-grid; ios_frame.jsx; running apps are high-density (map, pace curve, heart-rate zones, per-kilometer splits); each screen has >= 3 product-differentiating info elements; at least 5 screens (Today overview / Live run data / Route map / History / Monthly stats); avoid AI slop (no purple gradients, no decorative-icon piles — but data-viz icons are allowed).",
+    "tests": "overview + ios_frame + high-density data viz + map / chart layout mix + slop boundary case"
   }
 ]

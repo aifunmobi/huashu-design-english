@@ -1,7 +1,7 @@
 /**
- * MacosWindow — macOS应用窗口边框（含traffic lights）
+ * MacosWindow — macOS application window chrome (with traffic lights)
  *
- * 用法：
+ * Usage:
  *   <MacosWindow title="Finder">
  *     <YourAppContent />
  *   </MacosWindow>
