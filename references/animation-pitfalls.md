@@ -1,28 +1,28 @@
-# Animation Pitfalls：HTML 动画踩过的坑与规则
+# Animation Pitfalls: HTML Animation Bugs and Rules
 
-做动画时最常踩的 bug 和如何避免。每条规则都来自真实失败案例。
+The most common bugs when making animations and how to avoid them. Every rule comes from a real failure case.
 
-写动画之前读完这篇，能省一轮迭代。
+Read this before writing animation — it can save you a round of iteration.
 
-## 1. 叠层布局 —— `position: relative` 是默认义务
+## 1. Stacked layout — `position: relative` is the default obligation
 
-**踩的坑**：一个 sentence-wrap 元素包了 3 个 bracket-layer（`position: absolute`）。没给 sentence-wrap 设 `position: relative`，结果 absolute 的 bracket 以 `.canvas` 为坐标系，飘到屏幕底部 200px 外。
+**The pitfall**: a sentence-wrap element wrapped 3 bracket-layers (`position: absolute`). Without `position: relative` on sentence-wrap, the absolute brackets used `.canvas` as their coordinate system and floated 200px below the screen.
 
-**规则**：
-- 任何包含 `position: absolute` 子元素的容器，**必须**显式 `position: relative`
-- 即使视觉上不需要「偏移」，也要写 `position: relative` 作为坐标系锚点
-- 如果你在写 `.parent { ... }`，其子元素里有 `.child { position: absolute }`，下意识给 parent 加 relative
+**Rule**:
+- Any container that holds `position: absolute` children **must** explicitly declare `position: relative`
+- Even when no visual "offset" is needed, write `position: relative` as a coordinate-system anchor
+- If you're writing `.parent { ... }` and any of its children has `.child { position: absolute }`, instinctively add `relative` to the parent
 
-**快速检查**：每出现一个 `position: absolute`，往上数 ancestor，确保最近的 positioned 祖先是你*想要的*坐标系。
+**Quick check**: for every `position: absolute` you write, count up the ancestors and confirm the closest positioned ancestor is the coordinate system you *intended*.
 
-## 2. 字符陷阱 —— 不依赖稀有 Unicode
+## 2. Character traps — don't rely on rare Unicode
 
-**踩的坑**：想用 `␣` (U+2423 OPEN BOX) 可视化「空格 token」。Noto Serif SC / Cormorant Garamond 都没这个字形，渲染为空白/豆腐，观众完全看不到。
+**The pitfall**: tried to use `␣` (U+2423 OPEN BOX) to visualize a "space token." Neither Noto Serif SC nor Cormorant Garamond has this glyph, so it rendered as blank/tofu and the audience couldn't see anything.
 
-**规则**：
-- **动画里出现的每个字符，都必须在你选定的字体里存在**
-- 常见稀有字符黑名单：`␣ ␀ ␐ ␋ ␨ ↩ ⏎ ⌘ ⌥ ⌃ ⇧ ␦ ␖ ␛`
-- 要表达「空格 / 回车 / 制表符」这类元字符，用 **CSS 构造的语义盒子**：
+**Rule**:
+- **Every character that appears in your animation must exist in the font you've chosen**
+- Common rare-character blacklist: `␣ ␀ ␐ ␋ ␨ ↩ ⏎ ⌘ ⌥ ⌃ ⇧ ␦ ␖ ␛`
+- To represent meta-characters like "space / enter / tab," use a **CSS-constructed semantic box**:
   ```html
   <span class="space-key">Space</span>
   ```
@@ -38,126 +38,126 @@
     text-transform: uppercase;
   }
   ```
-- Emoji 也要验证：某些 emoji 在 Noto Emoji 以外字体会 fallback 成灰色方框，最好用 `emoji` font-family 或 SVG
+- Verify emoji too: certain emoji in fonts other than Noto Emoji fall back to gray boxes; prefer `emoji` font-family or SVG
 
-## 3. 数据驱动的 Grid/Flex 模板
+## 3. Data-driven Grid/Flex templates
 
-**踩的坑**：代码里 `const N = 6` 个 tokens，但 CSS 写死 `grid-template-columns: 80px repeat(5, 1fr)`。结果第 6 个 token 没有 column，整个矩阵错位。
+**The pitfall**: code had `const N = 6` tokens, but CSS hard-coded `grid-template-columns: 80px repeat(5, 1fr)`. The 6th token had no column, and the entire matrix went out of alignment.
 
-**规则**：
-- 当 count 从 JS 数组来（`TOKENS.length`），CSS 模板也应该数据驱动
-- 方案 A：用 CSS 变量从 JS 注入
+**Rule**:
+- When count comes from a JS array (`TOKENS.length`), the CSS template should also be data-driven
+- Option A: inject a CSS variable from JS
   ```js
   el.style.setProperty('--cols', N);
   ```
   ```css
   .grid { grid-template-columns: 80px repeat(var(--cols), 1fr); }
   ```
-- 方案 B：用 `grid-auto-flow: column` 让浏览器自动扩展
-- **禁用「固定数字 +  JS 常量」的组合**，N 改了 CSS 不会同步更新
+- Option B: use `grid-auto-flow: column` and let the browser auto-extend
+- **Forbid the "fixed number + JS constant" combo** — CSS won't sync when N changes
 
-## 4. 过渡断层 —— 场景切换要连续
+## 4. Transition gap — scene changes must be continuous
 
-**踩的坑**：zoom1 (13-19s) → zoom2 (19.2-23s) 之间，主句子已经 hidden，zoom1 fade out（0.6s）+ zoom2 fade in（0.6s）+ stagger delay（0.2s+）= 约 1 秒纯空白画面。观众以为动画卡住了。
+**The pitfall**: between zoom1 (13-19s) and zoom2 (19.2-23s), the main sentence had already been hidden, zoom1 fade out (0.6s) + zoom2 fade in (0.6s) + stagger delay (0.2s+) = about 1 second of pure blank screen. Audience thought the animation had hung.
 
-**规则**：
-- 连续切换场景时，fade out 和 fade in 要**交叉重叠**，不是前一个完全消失再开始下一个
+**Rule**:
+- When switching scenes continuously, fade out and fade in should **cross-overlap**, not "previous fully gone, then next starts"
   ```js
-  // 差：
+  // Bad:
   if (t >= 19) hideZoom('zoom1');      // 19.0s out
-  if (t >= 19.4) showZoom('zoom2');    // 19.4s in → 中间 0.4s 空白
+  if (t >= 19.4) showZoom('zoom2');    // 19.4s in -> 0.4s blank in between
 
-  // 好：
-  if (t >= 18.6) hideZoom('zoom1');    // 提前 0.4s 开始 fade out
-  if (t >= 18.6) showZoom('zoom2');    // 同时 fade in（cross-fade）
+  // Good:
+  if (t >= 18.6) hideZoom('zoom1');    // start fade out 0.4s earlier
+  if (t >= 18.6) showZoom('zoom2');    // simultaneous fade in (cross-fade)
   ```
-- 或者用一个「锚点元素」（如主句子）作为场景之间的视觉连接，zoom 切换期间它短暂回显
-- 配 CSS transition 的 duration 算清楚，避免 transition 还没结束就触发下一个
+- Or use an "anchor element" (like the main sentence) as a visual link between scenes — it briefly resurfaces during the zoom switch
+- Account for CSS transition duration so the next trigger doesn't fire while the previous transition is still running
 
-## 5. Pure Render 原则 —— 动画状态应可 seek
+## 5. Pure Render principle — animation state must be seekable
 
-**踩的坑**：用 `setTimeout` + `fireOnce(key, fn)` 链式触发动画状态。正常播放没问题，但做逐帧录制/seek到任意时间点时，之前的 setTimeout 已经执行过就无法「回到过去」。
+**The pitfall**: used `setTimeout` + `fireOnce(key, fn)` chains to trigger animation states. Normal playback was fine, but when doing frame-by-frame recording / seeking to arbitrary times, previously-fired setTimeouts could not "go back in time."
 
-**规则**：
-- `render(t)` 函数理想上是 **pure function**：给定 t 输出唯一 DOM 状态
-- 如果必须用副作用（如 class 切换），用 `fired` set 配合显式 reset：
+**Rule**:
+- The `render(t)` function should ideally be a **pure function**: given t, output a unique DOM state
+- If side effects are unavoidable (e.g., toggling classes), use a `fired` set with explicit reset:
   ```js
   const fired = new Set();
   function fireOnce(key, fn) { if (!fired.has(key)) { fired.add(key); fn(); } }
-  function reset() { fired.clear(); /* 清所有 .show class */ }
+  function reset() { fired.clear(); /* clear all .show classes */ }
   ```
-- 暴露 `window.__seek(t)` 供 Playwright / 调试用：
+- Expose `window.__seek(t)` for Playwright / debugging:
   ```js
   window.__seek = (t) => { reset(); render(t); };
   ```
-- 动画相关的 setTimeout 不要跨越 >1 秒，否则 seek 回跳时会乱套
+- Animation-related setTimeouts should not span >1 second, or seek-jumps will scramble the state
 
-## 6. 字体加载前测量 = 测错
+## 6. Measuring before fonts load = measuring wrong
 
-**踩的坑**：页面一 DOMContentLoaded 就调用 `charRect(idx)` 测量 bracket 位置，字体还没加载，每个字符宽度是 fallback 字体的宽度，位置全错。等字体一加载（约 500ms 后），bracket 的 `left: Xpx` 还是老值，永久偏移。
+**The pitfall**: on page DOMContentLoaded, called `charRect(idx)` to measure bracket positions before fonts had loaded. Each character's width was the fallback font's width, so positions were all wrong. Once fonts loaded (about 500ms later), the bracket's `left: Xpx` was still the old value — permanently offset.
 
-**规则**：
-- 任何依赖 DOM 测量（`getBoundingClientRect`、`offsetWidth`）的布局代码，**必须**包在 `document.fonts.ready.then()` 里
+**Rule**:
+- Any layout code that depends on DOM measurement (`getBoundingClientRect`, `offsetWidth`) **must** be wrapped in `document.fonts.ready.then()`
   ```js
   document.fonts.ready.then(() => {
     requestAnimationFrame(() => {
-      buildBrackets(...);  // 此时字体已就绪，测量准确
-      tick();              // 动画开始
+      buildBrackets(...);  // fonts are ready, measurement is accurate
+      tick();              // animation starts
     });
   });
   ```
-- 额外的 `requestAnimationFrame` 给浏览器一帧时间提交 layout
-- 如果用 Google Fonts CDN，`<link rel="preconnect">` 加速首次加载
+- The extra `requestAnimationFrame` gives the browser one frame to commit layout
+- If you use Google Fonts CDN, add `<link rel="preconnect">` to speed up the first load
 
-## 7. 录制准备 —— 为视频导出预留抓手
+## 7. Recording prep — leave handles for video export
 
-**踩的坑**：Playwright `recordVideo` 默认 25fps，从 context 创建就开始录。页面加载、字体加载的前 2 秒都被录进去。交付时视频前面 2 秒空白/闪白。
+**The pitfall**: Playwright's `recordVideo` defaults to 25fps and starts recording the moment the context is created. The first 2 seconds of page load and font load all get recorded. The delivered video has 2 seconds of blank/flash at the front.
 
-**规则**：
-- 提供 `render-video.js` 工具处理：warmup navigate → reload 重启动画 → 等 duration → ffmpeg trim head + 转 H.264 MP4
-- 动画的**第 0 帧**要是最终布局已就位的完整初始状态（不是空白或加载中）
-- 想要 60fps？用 ffmpeg `minterpolate` 后处理，不指望浏览器源帧率
-- 想要 GIF？两阶段 palette（`palettegen` + `paletteuse`），对 30s 1080p 动画能压到 3MB
+**Rule**:
+- Provide a `render-video.js` tool that handles: warmup navigate -> reload to restart animation -> wait duration -> ffmpeg trim head + convert to H.264 MP4
+- The animation's **frame 0** should be the complete initial state with final layout already in place (not blank or loading)
+- Want 60fps? Use ffmpeg `minterpolate` post-processing — don't expect the browser's source frame rate
+- Want a GIF? Two-stage palette (`palettegen` + `paletteuse`) — for a 30s 1080p animation it can compress to 3MB
 
-参见 `video-export.md` 获取完整脚本调用方式。
+See `video-export.md` for the full script invocation.
 
-## 8. 批量导出 —— tmp 目录必须带 PID 防并发冲突
+## 8. Batch export — tmp directories must include PID to avoid concurrency collisions
 
-**踩的坑**：用 `render-video.js` 3 个进程并行录 3 个 HTML。因为 TMP_DIR 只用 `Date.now()` 命名，3 个进程同毫秒启动时共用同一个 tmp 目录。最先完成的进程清理 tmp，另外两个读目录时 `ENOENT`，全部崩溃。
+**The pitfall**: ran `render-video.js` in 3 parallel processes to record 3 HTMLs. Because `TMP_DIR` was named only by `Date.now()`, when 3 processes started in the same millisecond they shared the same tmp directory. The first one to finish cleaned up the tmp; the other two hit `ENOENT` reading the directory and all crashed.
 
-**规则**：
-- 任何多进程可能共用的临时目录，命名必须带 **PID 或随机后缀**：
+**Rule**:
+- Any tmp directory that may be shared across processes must include **PID or a random suffix** in its name:
   ```js
   const TMP_DIR = path.join(DIR, '.video-tmp-' + Date.now() + '-' + process.pid);
   ```
-- 如果确实想多文件并行，用 shell 的 `&` + `wait` 而不是在一个 node 脚本里 fork
-- 批量录多个 HTML 时，保守做法：**串行**运行（2 个以内可并行，3 个以上老实排队）
+- If you really want multi-file parallelism, use shell `&` + `wait`, not fork inside one node script
+- When recording multiple HTMLs in batch, conservative practice is **serial** execution (up to 2 in parallel; 3 or more, queue them up)
 
-## 9. 录屏里有进度条/重播按钮 —— Chrome 元素污染视频
+## 9. Progress bars / replay buttons in the recording — Chrome elements polluting the video
 
-**踩的坑**：动画 HTML 加了 `.progress` 进度条、`.replay` 重播按钮、`.counter` 时间戳，方便人类调试播放。录成 MP4 交付时这些元素出现在视频底部，像把开发者工具截进去了一样。
+**The pitfall**: animation HTML had a `.progress` bar, a `.replay` button, and a `.counter` timestamp added for human debugging. When recorded as MP4 for delivery, those elements show up at the bottom of the video — like dev tools accidentally got captured.
 
-**规则**：
-- HTML 里给人类用的「chrome 元素」（progress bar / replay button / footer / masthead / counter / phase labels）和视频内容本体分开管理
-- **约定 class 名** `.no-record`：任何带这个 class 的元素，录屏脚本自动隐藏
-- 脚本端（`render-video.js`）默认注入 CSS 隐藏常见 chrome class 名：
+**Rule**:
+- Separate "chrome elements" intended for humans (progress bar / replay button / footer / masthead / counter / phase labels) from the actual video content
+- **Conventional class name** `.no-record`: any element with this class is auto-hidden by the recording script
+- The script side (`render-video.js`) injects CSS by default to hide common chrome class names:
   ```
   .progress .counter .phases .replay .masthead .footer .no-record [data-role="chrome"]
   ```
-- 用 Playwright 的 `addInitScript` 注入（会在每次 navigate 前生效，reload 也稳）
-- 想看原样 HTML（带 chrome）时加 `--keep-chrome` flag
+- Inject via Playwright's `addInitScript` (takes effect before each navigate, robust across reloads)
+- To see the original HTML (with chrome), pass the `--keep-chrome` flag
 
-## 10. 录屏开头几秒动画重复 —— Warmup 帧泄漏
+## 10. First few seconds of recording show duplicated animation — Warmup frame leakage
 
-**踩的坑**：`render-video.js` 的旧流程 `goto → wait fonts 1.5s → reload → wait duration`。录制从 context 创建就开始，warmup 阶段动画已经播了一段，reload 后从 0 重启。结果视频前几秒是「动画中段 + 切换 + 动画从 0 开始」，重复感强。
+**The pitfall**: `render-video.js`'s old flow was `goto -> wait fonts 1.5s -> reload -> wait duration`. Recording started at context creation, so during warmup the animation already played some, then after reload it restarted from 0. Result: first few seconds of the video were "animation mid-play + cut + animation from 0," with strong duplication.
 
-**规则**：
-- **Warmup 和 Record 必须用独立的 context**：
-  - Warmup context（无 `recordVideo` 选项）：只负责 load url、等字体、然后 close
-  - Record context（有 `recordVideo`）：fresh 状态开始，animation 从 t=0 开始录
-- ffmpeg `-ss trim` 只能裁 Playwright 的一点点 startup latency（~0.3s），**不能**用来掩盖 warmup 帧；源头要干净
-- 录制 context 关闭 = webm 文件写入磁盘，这是 Playwright 的约束
-- 相关代码模式：
+**Rule**:
+- **Warmup and Record must use independent contexts**:
+  - Warmup context (no `recordVideo` option): only loads url, waits for fonts, then closes
+  - Record context (with `recordVideo`): starts in fresh state, animation records from t=0
+- ffmpeg `-ss trim` can only cut a tiny bit of Playwright startup latency (~0.3s) — it **cannot** mask warmup frames; the source must be clean
+- Closing the record context = the webm file gets written to disk; this is a Playwright constraint
+- Reference code pattern:
   ```js
   // Phase 1: warmup (throwaway)
   const warmupCtx = await browser.newContext({ viewport });
@@ -175,72 +175,72 @@
   await recordCtx.close();
   ```
 
-## 11. 画面内别画「伪 chrome」—— 装饰版 player UI 与真 chrome 撞车
+## 11. Don't paint "fake chrome" inside the canvas — decorative player UI collides with real chrome
 
-**踩的坑**：动画用 `Stage` 组件，已经自带 scrubber + 时间码 + 暂停按钮（属于 `.no-record` chrome，导出时自动隐藏）。我又在画面底部画了一条「`00:60 ──── CLAUDE-DESIGN / ANATOMY`」的"杂志页码感装饰进度条"，自我感觉良好。**结果**：用户看到两条进度条——一条是 Stage 控制器，一条是我画的装饰。视觉上完全撞车，认定为 bug。「视频内还有个进度条是怎么回事？」
+**The pitfall**: the animation uses the `Stage` component, which already provides a scrubber + timecode + pause button (counted as `.no-record` chrome and auto-hidden when exporting). I then drew a "magazine page-number-style decorative progress bar" along the bottom — `00:60 ──── CLAUDE-DESIGN / ANATOMY` — and felt great about it. **Result**: users saw two progress bars — one was the Stage controller, one was my decoration. Visually a complete collision; flagged as a bug. "Why is there another progress bar inside the video?"
 
-**规则**：
+**Rule**:
 
-- Stage 已经提供：scrubber + 时间码 + 暂停/重播按钮。**画面内不要再画**进度指示、当前时间码、版权署名条、章节计数器——它们要么和 chrome 撞车，要么就是 filler slop（违反「earn its place」原则）。
-- 「页码感」「杂志感」「底部署名条」这些**装饰诉求**，是 AI 自动加上的高频 filler。每一个出现都要警觉——它真的传达了不可替代的信息吗？还是单纯填满空白？
-- 如果你坚信某个底部条带必须存在（例如：动画主题就是讲 player UI），那它必须**叙事必要**，且**视觉上和 Stage scrubber 显著区分**（不同位置、不同形式、不同色调）。
+- Stage already provides: scrubber + timecode + pause/replay button. **Don't paint** progress indicators, current timecode, copyright bands, or chapter counters inside the canvas — they either collide with chrome or are filler slop (a violation of the "earn its place" principle).
+- "Page-number feel," "magazine feel," "bottom byline bar" — these **decorative urges** are high-frequency filler that AI adds automatically. Every appearance should set off alarm bells: does it really convey irreplaceable information, or is it just filling space?
+- If you firmly believe a bottom band must exist (e.g., the animation's subject is the player UI itself), it must be **narratively necessary** and **visually distinct from the Stage scrubber** (different position, different form, different tone).
 
-**元素归属测试**（每个画进 canvas 的元素必须能回答）：
+**Element-attribution test** (every element painted into the canvas must answer):
 
-| 它属于什么 | 处理 |
+| What does it belong to | Action |
 |------------|------|
-| 某一幕的叙事内容 | OK，留着 |
-| 全局 chrome（控制/调试用） | 加 `.no-record` class，导出时隐藏 |
-| **既不属于任何幕，又不是 chrome** | **删**。这就是无主之物，必然是 filler slop |
+| Narrative content of a particular act | OK, keep it |
+| Global chrome (control / debug) | Add `.no-record` class, hide on export |
+| **Belongs to no act and isn't chrome** | **Delete**. It's an orphan — must be filler slop |
 
-**自检（交付前 3 秒）**：截一张静态图，问自己——
+**Self-check (3 seconds before delivery)**: take a static screenshot and ask yourself —
 
-- 画面里有没有「看起来像 video player UI 的东西」（横线进度条、时间码、控制按钮模样）？
-- 如果有，删掉它叙事是否有损？无损就删。
-- 同一类信息（进度/时间/署名）有没有出现两次？合并到 chrome 一处。
+- Is there anything in the frame that "looks like video player UI" (horizontal progress bar, timecode, control-button shape)?
+- If so, would deleting it harm the narrative? If not, delete.
+- Does the same kind of information (progress / time / signature) appear twice? Merge it into a single chrome location.
 
-**反例**：底部画 `00:42 ──── PROJECT NAME`、画面右下角画"CH 03 / 06"章节计数、画面边缘画版本号"v0.3.1"——都是伪 chrome filler。
+**Counter-examples**: drawing `00:42 ──── PROJECT NAME` along the bottom, drawing "CH 03 / 06" chapter counter in the bottom-right, drawing version "v0.3.1" along the edge — all are fake-chrome filler.
 
-## 12. 录屏前置空白 + 录屏起点偏移 —— `__ready` × tick × lastTick 三联陷阱
+## 12. Leading blank in recording + recording-start offset — `__ready` x tick x lastTick triple trap
 
-**踩的坑（A · 前置空白）**：60 秒动画导出 MP4，前 2-3 秒是空白页面。`ffmpeg --trim=0.3` 剪不掉。
+**The pitfall (A · leading blank)**: a 60-second animation exported to MP4 had 2-3 seconds of blank page at the front. `ffmpeg --trim=0.3` couldn't cut it.
 
-**踩的坑（B · 起点偏移，2026-04-20 真实事故）**：导出 24 秒视频，用户观感「视频 19 秒才开始播第一帧」。实际上动画从 t=5 开始录，录到 t=24 后 loop 回 t=0，再录 5 秒到 end——所以视频最后 5 秒才是动画真正的开头。
+**The pitfall (B · start offset, real incident 2026-04-20)**: exported a 24-second video and the user perceived "the first frame doesn't start playing until 19 seconds in." In reality the animation started recording at t=5, recorded to t=24 then looped back to t=0 and recorded another 5 seconds to end — so the last 5 seconds of the video were the animation's actual beginning.
 
-**根因**（两个坑共享一个根因）：
+**Root cause** (the two pitfalls share one root cause):
 
-Playwright `recordVideo` 从 `newContext()` 那一刻就开始写 WebM，此时 Babel/React/字体加载共耗时 L 秒（2-6s）。录屏脚本等 `window.__ready = true` 作为「动画从这里开始」的锚点——它和动画 `time = 0` 必须严格 pair。有两种常见错法：
+Playwright's `recordVideo` starts writing WebM the moment `newContext()` is called; at that point Babel/React/font loading take L seconds total (2-6s). The recording script waits for `window.__ready = true` as the anchor "the animation begins here" — and that must strictly be paired with the animation's `time = 0`. Two common mistakes:
 
-| 错法 | 症状 |
+| Mistake | Symptom |
 |------|------|
-| `__ready` 在 `useEffect` 或同步 setup 阶段设（在 tick 第一帧之前） | 录屏脚本以为动画开始了，实际 WebM 还在录空白页 → **前置空白** |
-| tick 的 `lastTick = performance.now()` 在**脚本顶层**初始化 | 字体加载 L 秒被算进首帧 `dt`，`time` 瞬间跳到 L → 录屏全程滞后 L 秒 → **起点偏移** |
+| Setting `__ready` in `useEffect` or synchronous setup (before tick's first frame) | Recording script thinks the animation has begun, but the WebM is still recording a blank page -> **leading blank** |
+| Initializing tick's `lastTick = performance.now()` at **script top level** | The L seconds of font loading get counted into the first frame's `dt`, `time` jumps to L immediately -> the recording is permanently L seconds behind -> **start offset** |
 
-**✅ 正确的完整 starter tick 模板**（手写动画必须用这个骨架）：
+**Correct full starter tick template** (hand-written animations must use this skeleton):
 
 ```js
-// ━━━━━━ state ━━━━━━
+// ====== state ======
 let time = 0;
-let playing = false;   // ❗ 默认不播，等字体 ready 再启动
-let lastTick = null;   // ❗ sentinel——tick 首帧时 dt 强制为 0（别用 performance.now()）
+let playing = false;   // ! default not playing; wait until fonts are ready before launching
+let lastTick = null;   // ! sentinel - on tick's first frame, force dt=0 (don't use performance.now())
 const fired = new Set();
 
-// ━━━━━━ tick ━━━━━━
+// ====== tick ======
 function tick(now) {
   if (lastTick === null) {
     lastTick = now;
-    window.__ready = true;   // ✅ pair：「录屏起点」与「动画 t=0」同一帧
-    render(0);               // 再渲一次确保 DOM 就绪（此时字体已 ready）
+    window.__ready = true;   // pair: "recording start" with "animation t=0" on the same frame
+    render(0);               // render once more to ensure DOM is ready (fonts are ready by now)
     requestAnimationFrame(tick);
     return;
   }
-  const dt = (now - lastTick) / 1000;   // 首帧之后 dt 才开始推进
+  const dt = (now - lastTick) / 1000;   // dt only advances after the first frame
   lastTick = now;
 
   if (playing) {
     let t = time + dt;
     if (t >= DURATION) {
-      t = window.__recording ? DURATION - 0.001 : 0;  // 录制时不 loop，留 0.001s 保留末帧
+      t = window.__recording ? DURATION - 0.001 : 0;  // don't loop while recording; keep 0.001s to retain last frame
       if (!window.__recording) fired.clear();
     }
     time = t;
@@ -249,132 +249,132 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
-// ━━━━━━ boot ━━━━━━
-// 不要在顶层立即 rAF——等字体加载完才启动
+// ====== boot ======
+// Don't immediately rAF at the top level - wait until fonts are loaded
 document.fonts.ready.then(() => {
-  render(0);                 // 先把初始画面画出来（字体已就绪）
+  render(0);                 // paint the initial frame first (fonts are ready)
   playing = true;
-  requestAnimationFrame(tick);  // 首次 tick 会 pair __ready + t=0
+  requestAnimationFrame(tick);  // first tick will pair __ready + t=0
 });
 
-// ━━━━━━ seek 接口（供 render-video 防御性矫正用）━━━━━━
+// ====== seek interface (used by render-video for defensive correction) ======
 window.__seek = (t) => { fired.clear(); time = t; lastTick = null; render(t); };
 ```
 
-**为什么这个模板对**：
+**Why this template is right**:
 
-| 环节 | 为什么必须这样 |
+| Element | Why it must be this way |
 |------|-------------|
-| `lastTick = null` + 首帧 `return` | 避免「脚本加载到 tick 首次执行」的 L 秒被算进动画时间 |
-| `playing = false` 默认 | 字体加载期间 `tick` 即使运行也不推进 time，避免渲染错位 |
-| `__ready` 在 tick 首帧设 | 录屏脚本此刻开始计时，对应的画面是动画真正的 t=0 |
-| `document.fonts.ready.then(...)` 里才启动 tick | 规避字体 fallback 宽度测量、避免首帧字体跳变 |
-| `window.__seek` 存在 | 让 `render-video.js` 可以主动矫正——第二道防线 |
+| `lastTick = null` + return on first frame | avoids counting the L seconds from "script load to first tick execution" into animation time |
+| `playing = false` by default | even if `tick` runs while fonts are loading, `time` doesn't advance, avoiding render misalignment |
+| `__ready` set on first tick frame | the recording script starts its clock at this moment, and that moment matches the animation's true t=0 |
+| Launching tick inside `document.fonts.ready.then(...)` | avoids font fallback width measurement and avoids first-frame font jumps |
+| `window.__seek` exists | lets `render-video.js` actively correct — a second line of defense |
 
-**录屏脚本端的对应防御**：
-1. `addInitScript` 注入 `window.__recording = true`（先于 page goto）
-2. `waitForFunction(() => window.__ready === true)`，记录此刻偏移作为 ffmpeg trim
-3. **额外**：`__ready` 之后主动 `page.evaluate(() => window.__seek && window.__seek(0))`，把 HTML 可能的 time 偏差强制归零——这是第二道防线，对付不严格遵守 starter 模板的 HTML
+**Corresponding defenses on the recording-script side**:
+1. `addInitScript` injects `window.__recording = true` (before page goto)
+2. `waitForFunction(() => window.__ready === true)`, recording the offset at this moment for ffmpeg trim
+3. **Additionally**: after `__ready`, actively `page.evaluate(() => window.__seek && window.__seek(0))` to force any HTML time drift back to zero — second line of defense, deals with HTML that doesn't strictly follow the starter template
 
-**验证方法**：导出 MP4 后
+**Verification method**: after exporting MP4
 ```bash
 ffmpeg -i video.mp4 -ss 0 -vframes 1 frame-0.png
 ffmpeg -i video.mp4 -ss $DURATION-0.1 -vframes 1 frame-end.png
 ```
-首帧必须是动画 t=0 的初始状态（不是中段，不是黑），末帧必须是动画终态（不是第二轮 loop 的某个时刻）。
+The first frame must be the animation's t=0 initial state (not mid-animation, not black); the last frame must be the animation's terminal state (not some moment of a second loop).
 
-**参考实现**：`assets/animations.jsx` 的 Stage 组件、`scripts/render-video.js` 都已按此协议实现。手写 HTML 必须套 starter tick 模板——每一行都是防过具体 bug。
+**Reference implementation**: the Stage component in `assets/animations.jsx` and `scripts/render-video.js` both implement this protocol. Hand-written HTML must follow the starter tick template — every line is defending against a specific bug.
 
-## 13. 录制时禁止 loop —— `window.__recording` 信号
+## 13. Disable loop while recording — the `window.__recording` signal
 
-**踩的坑**：动画 Stage 默认 `loop=true`（浏览器里方便看效果）。`render-video.js` 录完 duration 秒还多等 300ms 缓冲才停止，这 300ms 让 Stage 进入下一循环。ffmpeg `-t DURATION` 截取时，最后 0.5-1s 落入下一循环——视频结尾突然回到第一帧（Scene 1），观众以为视频出 bug。
+**The pitfall**: the animation Stage defaults to `loop=true` (convenient for previewing in the browser). `render-video.js` waits an extra 300ms buffer after recording duration seconds before stopping; those 300ms let the Stage enter the next loop. When ffmpeg `-t DURATION` cuts out the segment, the last 0.5-1s falls into the next loop — the video's ending suddenly returns to the first frame (Scene 1), and viewers think the video has a bug.
 
-**根因**：录制脚本和 HTML 之间没有"我在录制"的握手协议。HTML 不知道自己被录，依然按浏览器交互场景循环。
+**Root cause**: there's no "I'm recording" handshake between the recording script and the HTML. The HTML doesn't know it's being recorded and continues looping as in a browser-interaction scenario.
 
-**规则**：
+**Rule**:
 
-1. **录制脚本**：在 `addInitScript` 里注入 `window.__recording = true`（先于 page goto）：
+1. **Recording script**: in `addInitScript`, inject `window.__recording = true` (before page goto):
    ```js
    await recordCtx.addInitScript(() => { window.__recording = true; });
    ```
 
-2. **Stage 组件**：识别这个信号，强制 loop=false：
+2. **Stage component**: detect this signal and force loop=false:
    ```js
    const effectiveLoop = (typeof window !== 'undefined' && window.__recording) ? false : loop;
    // ...
    if (next >= duration) return effectiveLoop ? 0 : duration - 0.001;
-   //                                                       ↑ 留 0.001 防止 Sprite end=duration 被关掉
+   //                                                       ^ keep 0.001 to prevent end-Sprite end=duration from being killed
    ```
 
-3. **结尾 Sprite 的 fadeOut**：录制场景下应设 `fadeOut={0}`，否则视频末尾会渐变到透明/暗色——用户期望停在清晰的最后一帧，不是淡出。手写 HTML 时建议结尾 Sprite 都用 `fadeOut={0}`。
+3. **fadeOut on the closing Sprite**: in recording mode, set `fadeOut={0}`, otherwise the video's tail fades to transparent/dark — users expect to stop on a clear last frame, not a fade-out. For hand-written HTML, recommend setting `fadeOut={0}` on the closing Sprite.
 
-**参考实现**：`assets/animations.jsx` 的 Stage / `scripts/render-video.js` 都已内置握手。手写 Stage 必须实现 `__recording` 检测——否则录制必踩这个坑。
+**Reference implementation**: the Stage in `assets/animations.jsx` and `scripts/render-video.js` both have the handshake built in. Hand-written Stages must implement `__recording` detection — otherwise this pitfall is guaranteed.
 
-**验证**：导出 MP4 后 `ffmpeg -ss 19.8 -i video.mp4 -frames:v 1 end.png`，检查倒数 0.2 秒是否还是预期最后一帧，没有突然切换到另一个 scene。
+**Verification**: after exporting MP4 run `ffmpeg -ss 19.8 -i video.mp4 -frames:v 1 end.png`, and check whether the final 0.2s is still the expected last frame, with no sudden cut to another scene.
 
-## 14. 60fps 视频默认用帧复制 —— minterpolate 兼容性差
+## 14. 60fps videos default to frame duplication — minterpolate compatibility is poor
 
-**踩的坑**：`convert-formats.sh` 用 `minterpolate=fps=60:mi_mode=mci...` 生成的 60fps MP4，在 macOS QuickTime / Safari 部分版本下无法打开（一片黑或直接拒打）。VLC / Chrome 能打开。
+**The pitfall**: `convert-formats.sh` used `minterpolate=fps=60:mi_mode=mci...` to generate a 60fps MP4. On macOS QuickTime / some versions of Safari it wouldn't open (black or refused outright). VLC / Chrome could open it.
 
-**根因**：minterpolate 输出的 H.264 elementary stream 包含某些播放器解析有问题的 SEI / SPS 字段。
+**Root cause**: minterpolate's H.264 elementary stream contains certain SEI / SPS fields that some players parse incorrectly.
 
-**规则**：
+**Rule**:
 
-- 默认 60fps 用简单 `fps=60` filter（帧复制），兼容性广（QuickTime/Safari/Chrome/VLC 都能开）
-- 高质量插帧用 `--minterpolate` flag 显式启用——但**必须本地测过**目标播放器再交付
-- 60fps 标签价值是**上传平台的算法识别**（Bilibili / YouTube 上 60fps 标记会优先推流），实际感知流畅度对 CSS 动画来说提升微弱
-- 加 `-profile:v high -level 4.0` 提升 H.264 通用兼容性
+- Default 60fps uses a simple `fps=60` filter (frame duplication) for broad compatibility (QuickTime/Safari/Chrome/VLC all open it)
+- For high-quality interpolation use the `--minterpolate` flag explicitly — but **must be locally tested** against the target player before delivery
+- The value of the 60fps tag is **algorithmic recognition by upload platforms** (Bilibili / YouTube prioritize 60fps-tagged streams). For CSS animation, the perceived smoothness improvement is marginal
+- Add `-profile:v high -level 4.0` to improve H.264 universal compatibility
 
-**`convert-formats.sh` 已默认改成兼容模式**。如果你需要插帧高质量，加 `--minterpolate` flag：
+**`convert-formats.sh` now defaults to compatibility mode**. If you need high-quality interpolation, add the `--minterpolate` flag:
 ```bash
 bash convert-formats.sh input.mp4 --minterpolate
 ```
 
-## 15. `file://` + 外部 `.jsx` 的 CORS 陷阱 —— 单文件交付必须内联引擎
+## 15. The `file://` + external `.jsx` CORS trap — single-file delivery must inline the engine
 
-**踩的坑**：动画 HTML 里用 `<script type="text/babel" src="animations.jsx"></script>` 外部加载引擎。本机双击打开（`file://` 协议）→ Babel Standalone 走 XHR 拉 `.jsx` → Chrome 报 `Cross origin requests are only supported for protocol schemes: http, https, chrome, chrome-extension...` → 整页黑屏，不报 `pageerror` 只报 console error，很容易当"动画没触发"误诊。
+**The pitfall**: animation HTML used `<script type="text/babel" src="animations.jsx"></script>` to load the engine externally. Double-clicked locally (`file://` protocol) -> Babel Standalone goes through XHR to fetch `.jsx` -> Chrome reports `Cross origin requests are only supported for protocol schemes: http, https, chrome, chrome-extension...` -> entire page goes black. It doesn't fire `pageerror`, only a console error, so it's easy to misdiagnose as "animation didn't fire."
 
-启 HTTP server 也未必救得了——本机有全局代理时 `localhost` 也会走代理，返回 502 / 连接失败。
+Spinning up an HTTP server doesn't necessarily save you either — if the local machine has a global proxy, even `localhost` may go through the proxy and return 502 / connection failure.
 
-**规则**：
+**Rule**:
 
-- **单文件交付（双击打开即用的 HTML）** → `animations.jsx` 必须**内联**到 `<script type="text/babel">...</script>` 标签内，不要用 `src="animations.jsx"`
-- **多文件项目（起 HTTP server 演示）** → 可以外部加载，但交付时明确写清 `python3 -m http.server 8000` 命令
-- 判断标准：交付给用户的是"HTML 文件"还是"带 server 的项目目录"？前者用内联
-- Stage 组件 / animations.jsx 经常 200+ 行——贴进 HTML `<script>` 块完全可接受，别怕体积
+- **Single-file delivery (HTML that's usable on double-click)** -> `animations.jsx` must be **inlined** into a `<script type="text/babel">...</script>` tag; do not use `src="animations.jsx"`
+- **Multi-file project (running an HTTP server demo)** -> external loading is fine, but include the explicit command at delivery: `python3 -m http.server 8000`
+- Decision criterion: are you delivering "an HTML file" or "a project directory with a server"? The former needs inlining
+- The Stage component / animations.jsx is often 200+ lines — pasting it into the HTML `<script>` block is fully acceptable; don't worry about size
 
-**最小验证**：双击你生成的 HTML，**不要**通过任何 server 打开。如果 Stage 正常显示动画首帧，才算通过。
+**Minimum verification**: double-click your generated HTML — **don't** open it through any server. If the Stage shows the animation's first frame normally, it's passed.
 
-## 16. 跨 scene 反色上下文 —— 画面内元素不要硬编码颜色
+## 16. Cross-scene inverted-color context — don't hard-code colors on in-canvas elements
 
-**踩的坑**：做多场景动画时，`ChapterLabel` / `SceneNumber` / `Watermark` 等**跨 scene 都出现**的元素，在组件里写死 `color: '#1A1A1A'`（深色文字）。前 4 个 scene 浅底 OK，到第 5 个黑底 scene 时"05"和水印直接消失——不报错、不触发任何检查、关键信息隐形。
+**The pitfall**: while making a multi-scene animation, in-canvas elements like `ChapterLabel` / `SceneNumber` / `Watermark` that **appear across scenes** had `color: '#1A1A1A'` (dark text) hard-coded in the component. The first 4 scenes were on light backgrounds and looked fine; on the 5th scene's black background, "05" and the watermark disappeared outright — no error, no triggered check, key information invisible.
 
-**规则**：
+**Rule**:
 
-- **跨多 scene 复用的画面内元素**（chapter 标签 / scene 编号 / 时间码 / 水印 / 版权条）**禁止硬编码颜色值**
-- 改用三种方式之一：
-  1. **`currentColor` 继承**：元素只写 `color: currentColor`，父 scene 容器设 `color: 计算值`
-  2. **invert prop**：组件接受 `<ChapterLabel invert />` 手动切换深浅
-  3. **基于底色自动计算**：`color: contrast-color(var(--scene-bg))`（CSS 4 新 API，或 JS 判断）
-- 交付前用 Playwright 抽**每个 scene 的代表帧**，人眼过一遍"跨 scene 元素"是否都可见
+- **In-canvas elements reused across multiple scenes** (chapter label / scene number / timecode / watermark / copyright bar) **must not hard-code color values**
+- Use one of three approaches:
+  1. **`currentColor` inheritance**: the element only writes `color: currentColor`, the parent scene container sets `color: <computed value>`
+  2. **invert prop**: the component accepts `<ChapterLabel invert />` for manual light/dark switching
+  3. **Auto-compute based on background**: `color: contrast-color(var(--scene-bg))` (CSS 4 new API, or a JS judgement)
+- Before delivery, use Playwright to capture a representative frame of **each scene** and visually scan whether "cross-scene elements" are all visible
 
-这条坑的隐蔽性在于——**没有 bug 报警**。只有人眼或 OCR 能发现。
+The insidious thing about this pitfall is that **there's no bug alarm**. Only human eyes or OCR can catch it.
 
-## 快速自查清单（开工前 5 秒）
+## Quick self-check (5 seconds before starting)
 
-- [ ] 每个 `position: absolute` 的父元素都有 `position: relative`？
-- [ ] 动画里的特殊字符（`␣` `⌘` `emoji`）都在字体里存在？
-- [ ] Grid/Flex 模板的 count 和 JS 数据的 length 一致？
-- [ ] 场景切换之间有 cross-fade，没有 >0.3s 的纯空白？
-- [ ] DOM 测量代码包在 `document.fonts.ready.then()` 里？
-- [ ] `render(t)` 是 pure 的，或有明确的 reset 机制？
-- [ ] 第 0 帧是完整初始状态，不是空白？
-- [ ] 画面内没有「伪 chrome」装饰（进度条/时间码/底部署名条与 Stage scrubber 撞车）？
-- [ ] 动画 tick 第一帧同步设 `window.__ready = true`？（用 animations.jsx 自带；手写 HTML 自己加）
-- [ ] Stage 检测 `window.__recording` 强制 loop=false？（手写 HTML 必加）
-- [ ] 结尾 Sprite 的 `fadeOut` 设为 0（视频末尾停清晰帧）？
-- [ ] 60fps MP4 默认用帧复制模式（兼容性），高质量插帧才加 `--minterpolate`？
-- [ ] 导出后抽第 0 帧 + 末帧验证是动画初始/最终状态？
-- [ ] 涉及具体品牌（Stripe/Anthropic/Lovart/...）：走完了「品牌资产协议」（SKILL.md §1.a 五步）？有没有写 `brand-spec.md`？
-- [ ] 单文件交付的 HTML：`animations.jsx` 是内联的，不是 `src="..."`？（file:// 下 external .jsx 会 CORS 黑屏）
-- [ ] 跨 scene 出现的元素（chapter 标签/水印/scene 编号）没有硬编码颜色？在每个 scene 底色下都可见？
+- [ ] Does every `position: absolute`'s parent have `position: relative`?
+- [ ] Do all special characters in the animation (`␣` `⌘` `emoji`) exist in the font?
+- [ ] Does the Grid/Flex template's count match the JS data's length?
+- [ ] Do scene transitions cross-fade with no >0.3s pure blank?
+- [ ] Are DOM-measurement code paths wrapped in `document.fonts.ready.then()`?
+- [ ] Is `render(t)` pure, or is there an explicit reset mechanism?
+- [ ] Is frame 0 the complete initial state, not a blank?
+- [ ] Is there no "fake chrome" decoration in the canvas (progress bar / timecode / bottom byline colliding with the Stage scrubber)?
+- [ ] Does the animation tick set `window.__ready = true` synchronously on the first frame? (animations.jsx has this built in; hand-written HTML must add it)
+- [ ] Does the Stage detect `window.__recording` and force loop=false? (Hand-written HTML must add this)
+- [ ] Is the closing Sprite's `fadeOut` set to 0 (so the video's end stops on a clear frame)?
+- [ ] Does the 60fps MP4 default to frame-duplication mode (compatibility), with `--minterpolate` only added for high-quality interpolation?
+- [ ] Do you check, after export, that frame 0 + the end frame are the animation's initial / final state?
+- [ ] If the animation involves a specific brand (Stripe / Anthropic / Lovart / ...): have you completed the "brand asset protocol" (SKILL.md §1.a five-step)? Did you write a `brand-spec.md`?
+- [ ] For single-file delivery HTML: is `animations.jsx` inlined, not `src="..."`? (External `.jsx` under `file://` causes a CORS black screen)
+- [ ] Do cross-scene elements (chapter label / watermark / scene number) avoid hard-coded colors? Are they visible against every scene's base color?

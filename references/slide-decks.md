@@ -1,268 +1,269 @@
-# Slide Decks：HTML幻灯片制作规范
+# Slide Decks: HTML Slide-Production Spec
 
-做幻灯片是设计工作的高频场景。这份文档说明怎么做好HTML幻灯片——从架构选型、单页设计，到 PDF/PPTX 导出的完整路径。
+Making slide decks is a high-frequency design task. This document explains how to make HTML slide decks well — from architecture choice to single-page design to the full path of PDF/PPTX export.
 
-**本 skill 的能力覆盖**：
-- **HTML 演示版（基础产物，永远默认必做）** → 每页独立 HTML + `assets/deck_index.html` 聚合，浏览器里键盘翻页、全屏演讲
-- HTML → PDF 导出 → `scripts/export_deck_pdf.mjs` / `scripts/export_deck_stage_pdf.mjs`
-- HTML → 可编辑 PPTX 导出 → `references/editable-pptx.md` + `scripts/html2pptx.js` + `scripts/export_deck_pptx.mjs`（要求 HTML 按 4 条硬约束写）
+**What this skill covers**:
+- **HTML presentation version (the base artifact, always required by default)** -> one HTML per page + `assets/deck_index.html` aggregator, keyboard navigation in the browser, full-screen presenting
+- HTML -> PDF export -> `scripts/export_deck_pdf.mjs` / `scripts/export_deck_stage_pdf.mjs`
+- HTML -> editable PPTX export -> `references/editable-pptx.md` + `scripts/html2pptx.js` + `scripts/export_deck_pptx.mjs` (HTML must be written following 4 hard constraints)
 
-> **⚠️ HTML 是基础，PDF/PPTX 是衍生物。** 不管最终交付什么格式，都**必须**先做 HTML 聚合演示版（`index.html` + `slides/*.html`），它是幻灯片作品的「源」。PDF/PPTX 是从 HTML 一行命令导出的快照。
+> **HTML is the base, PDF/PPTX are derivatives.** Regardless of the final delivery format, **always** make the HTML aggregated presentation version first (`index.html` + `slides/*.html`) — it is the "source" of the slide deck. PDF/PPTX are one-line-export snapshots from the HTML.
 >
-> **为什么 HTML 优先**：
-> - 演讲/演示现场最好用（投影仪 / 共享屏幕直接全屏，键盘翻页，不依赖 Keynote/PPT 软件）
-> - 开发过程中每页可单独双击打开验证，不用每次重新跑导出
-> - 是 PDF/PPTX 导出的唯一上游（避免「导出后才发现要改 HTML 又要重出」的死循环）
-> - 交付物可以是「HTML + PDF」或「HTML + PPTX」双份，接收方爱用哪个用哪个
+> **Why HTML first**:
+> - Best for live presentation (full-screen on a projector / shared screen, keyboard navigation, no Keynote/PPT software dependency)
+> - During development each page can be double-clicked open and verified individually, without re-running the export every time
+> - It is the single upstream of PDF/PPTX export (avoids the death loop of "discover after export that HTML must change, then re-export")
+> - Deliverables can be "HTML + PDF" or "HTML + PPTX" pairs; the recipient picks whichever they prefer
 >
-> 2026-04-22 moxt brochure 实测：做完 13 页 HTML + index.html 聚合后，`export_deck_pdf.mjs` 一行导出 PDF，零改动。HTML 版本身就是可直接浏览器演讲的交付物。
+> 2026-04-22 moxt brochure proven: after finishing 13 pages of HTML + index.html aggregation, `export_deck_pdf.mjs` exported the PDF in one command with zero changes. The HTML version itself is a directly-presentable deliverable.
 
 ---
 
-## 🛑 开工前先确认交付格式（最硬的 checkpoint）
+## Confirm the delivery format before you start (the hardest checkpoint)
 
-**这个决策比「单文件还是多文件」更先。** 2026-04-20 期权私董会项目实测：**不在动手前确认交付格式 = 2-3 小时返工。**
+**This decision comes before "single-file vs multi-file."** 2026-04-20 options private board project verified: **not confirming the delivery format before starting = 2-3 hours of rework.**
 
-### 决策树（HTML-first 架构）
+### Decision tree (HTML-first architecture)
 
-所有交付都从同一套 HTML 聚合页（`index.html` + `slides/*.html`）开始。交付格式只决定 **HTML 的写法约束** 和 **导出命令**：
+All deliverables start from the same set of HTML aggregation pages (`index.html` + `slides/*.html`). The delivery format only determines the **HTML's writing constraints** and the **export command**:
 
 ```
-【永远默认 · 必做】 HTML 聚合演示版（index.html + slides/*.html）
-   │
-   ├── 只要浏览器演讲 / 本地 HTML 存档   → 到这里已经完成，HTML 视觉自由度最大
-   │
-   ├── 还要 PDF（打印 / 发群 / 存档）     → 跑 export_deck_pdf.mjs 一键出
-   │                                          HTML 写法自由，视觉无约束
-   │
-   └── 还要可编辑 PPTX（同事要改文字）    → 从第一行 HTML 就按 4 条硬约束写
-                                              跑 export_deck_pptx.mjs 一键出
-                                              牺牲渐变 / web component / 复杂 SVG
+[Always default · required] HTML aggregated presentation (index.html + slides/*.html)
+   |
+   |-- Just need browser presenting / local HTML archive  -> done here, max visual freedom in HTML
+   |
+   |-- Also need PDF (printing / sending in chat / archiving) -> run export_deck_pdf.mjs once
+   |                                                                HTML can be free, no visual constraints
+   |
+   `-- Also need editable PPTX (colleagues will edit text)  -> from the first line of HTML, follow 4 hard constraints
+                                                                run export_deck_pptx.mjs once
+                                                                give up gradients / web components / complex SVG
 ```
 
-### 开工话术（抄走即用）
+### Kickoff script (copy-paste-ready)
 
-> 不管最后交付是 HTML、PDF 还是 PPTX，我都会先做一个可在浏览器里切换和演讲的 HTML 聚合版（`index.html` 加键盘翻页）——这是永远的默认基础产物。在此之上再问你要不要额外出 PDF / PPTX 的快照。
+> No matter whether the final delivery is HTML, PDF, or PPTX, I'll first build an HTML aggregated version (`index.html` plus keyboard navigation) that you can switch and present in the browser — that's the always-default base artifact. On top of that I'll ask whether you want a PDF / PPTX snapshot in addition.
 >
-> 你需要哪个导出格式？
-> - **只要 HTML**（演讲/存档）→ 视觉完全自由
-> - **还要 PDF** → 同上，加一条导出命令
-> - **还要可编辑 PPTX**（同事会在 PPT 里改文字）→ 我必须从第一行 HTML 就按 4 条硬约束写，会牺牲一些视觉能力（无渐变、无 web component、无复杂 SVG）。
+> Which export format(s) do you need?
+> - **HTML only** (presenting / archiving) -> visuals fully free
+> - **Plus PDF** -> same as above, plus one export command
+> - **Plus editable PPTX** (colleagues will edit text inside PPT) -> I have to follow 4 hard constraints from the first line of HTML, sacrificing some visual capabilities (no gradients, no web components, no complex SVG).
 
-### 为什么「要 PPTX 就得从头走 4 条硬约束」
+### Why "if you want PPTX, you must follow the 4 hard constraints from the start"
 
-PPTX 可编辑的前提是 `html2pptx.js` 能把 DOM 逐元素翻译为 PowerPoint 对象。它需要 **4 条硬约束**：
+Editable PPTX is only possible if `html2pptx.js` can translate the DOM element-by-element into PowerPoint objects. It needs **4 hard constraints**:
 
-1. body 固定 960pt × 540pt（匹配 `LAYOUT_WIDE`，13.333″ × 7.5″，不是 1920×1080px）
-2. 所有文字包在 `<p>`/`<h1>`-`<h6>` 里（禁止 div 直接放文字，禁止用 `<span>` 承载主文字）
-3. `<p>`/`<h*>` 自身不能有 background/border/shadow（放外层 div）
-4. `<div>` 不能用 `background-image`（用 `<img>` 标签）
-5. 不用 CSS gradient、不用 web component、不用复杂 SVG 装饰
+1. body fixed at 960pt x 540pt (matching `LAYOUT_WIDE`, 13.333" x 7.5" — not 1920x1080px)
+2. All text wrapped in `<p>`/`<h1>`-`<h6>` (no putting text directly in div, no putting primary text in `<span>`)
+3. `<p>`/`<h*>` themselves cannot have background/border/shadow (move those to an outer div)
+4. `<div>` cannot use `background-image` (use an `<img>` tag)
+5. No CSS gradient, no web components, no complex SVG decoration
 
-**本 skill 默认的 HTML 视觉自由度高**——大量 span、嵌套 flex、复杂 SVG、web component（如 `<deck-stage>`）、CSS 渐变——**几乎没有一条能天然过 html2pptx 的约束**（实测视觉驱动的 HTML 直接上 html2pptx，pass 率 < 30%）。
+**The default visual freedom of this skill's HTML is high** — lots of spans, nested flex, complex SVG, web components (like `<deck-stage>`), CSS gradients — **almost none of these naturally satisfy html2pptx's constraints** (in practice, throwing visual-driven HTML straight at html2pptx has a pass rate < 30%).
 
-### 两条真实路径的代价对比（2026-04-20 真实踩坑）
+### Cost comparison of two real paths (real-world failures, 2026-04-20)
 
-| 路径 | 做法 | 结果 | 代价 |
+| Path | Approach | Result | Cost |
 |------|------|------|------|
-| ❌ **先自由写 HTML，事后补救 PPTX** | 单文件 deck-stage + 大量 SVG/span 装饰 | 要可编辑 PPTX 只剩两条路：<br>A. 手写 pptxgenjs 几百行 hardcode 坐标<br>B. 重写 17 页 HTML 成 Path A 格式 | 2-3 小时返工，且手写版**维护成本永续**（HTML 改一个字，PPTX 要再人肉同步） |
-| ✅ **从第一步按 Path A 约束写** | 每页独立 HTML + 4 条硬约束 + 960×540pt | 一条命令导出 100% 可编辑 PPTX，同时也能浏览器全屏演讲（Path A HTML 就是浏览器可播放的标准 HTML） | 写 HTML 时多花 5 分钟想「文字怎么包进 `<p>`」，零返工 |
+| **Write HTML freely first, fix up PPTX afterward** | Single-file deck-stage + lots of SVG/span decorations | For editable PPTX, only two routes: <br>A. Hand-write hundreds of lines of pptxgenjs hardcoded coordinates<br>B. Rewrite 17 pages of HTML into Path A format | 2-3 hours of rework, and the hand-written version has **perpetual maintenance cost** (change a word in HTML, manually re-sync PPTX) |
+| **Write to Path A constraints from step one** | One HTML per page + 4 hard constraints + 960x540pt | One command exports 100% editable PPTX, and the HTML can also be presented full-screen in the browser (Path A HTML is just standard browser-playable HTML) | While writing HTML, spend an extra 5 minutes thinking about "how to wrap text in `<p>`," zero rework |
 
-### 混合交付怎么办
+### What about hybrid deliverables
 
-用户说「我要 HTML 演讲 **和** 可编辑 PPTX」——**这不是混合**，是 PPTX 需求覆盖 HTML 需求。按 Path A 写出来的 HTML 本身就能浏览器全屏演讲（加个 `deck_index.html` 拼接器就行）。**没有额外代价。**
+User says "I want HTML presenting **and** editable PPTX" — **this isn't hybrid**, this is the PPTX requirement subsuming the HTML requirement. HTML written under Path A constraints can already be presented full-screen in the browser (just add a `deck_index.html` aggregator). **No extra cost.**
 
-用户说「我要 PPTX **和** 动画 / web component」——**这是真矛盾**。告诉用户：要可编辑 PPTX 就得牺牲这些视觉能力。让他做取舍，不要偷偷做手写 pptxgenjs 方案（会变成永续维护债）。
+User says "I want PPTX **and** animation / web components" — **this is a real conflict**. Tell the user: editable PPTX means giving up these visual capabilities. Have them make the trade-off; don't sneak off to a hand-written pptxgenjs solution (it becomes perpetual maintenance debt).
 
-### 事后才知道要 PPTX 怎么办（紧急补救）
+### What if you find out PPTX is needed only after the fact (emergency rescue)
 
-极个别情况：HTML 已经写好了才发现要 PPTX。推荐走 **fallback 流程**（完整说明见 `references/editable-pptx.md` 末尾「Fallback：已有视觉稿但用户坚持要 editable PPTX」）：
+In rare cases: the HTML is already done when you discover PPTX is needed. Use the **fallback flow** (full description in the "Fallback: existing visual draft but user insists on editable PPTX" section at the end of `references/editable-pptx.md`):
 
-1. **首选：改出 PDF**（视觉 100% 保留，跨平台，接收方能看能印）—— 如果接收方实际需求是「演讲/存档」，PDF 就是最佳交付物
-2. **次选：AI 以视觉稿为蓝本，重写一版 editable HTML** → 导出 editable PPTX —— 保留色彩/布局/文案的设计决策，牺牲渐变、web component、复杂 SVG 等视觉能力
-3. **不推荐：手写 pptxgenjs 重建**——位置、字体、对齐都要手调，维护成本高，且后续 HTML 改一个字都得再人肉同步一次
+1. **First choice: turn it into PDF** (visuals 100% preserved, cross-platform, recipient can view and print) — if the recipient's actual need is "presenting/archiving," PDF is the best deliverable
+2. **Second choice: AI uses the visual draft as a blueprint to rewrite an editable HTML** -> export editable PPTX — preserves the design decisions about color/layout/copy, sacrifices gradients, web components, complex SVG, etc.
+3. **Not recommended: hand-write pptxgenjs from scratch** — every position, font, alignment must be tweaked manually; high maintenance cost; and any later HTML edit requires a manual re-sync
 
-永远把选择告诉用户，让他决定。**永远不要第一反应就开始手写 pptxgenjs**——那是最后的兜底手段。
+Always tell the user the choices and let them decide. **Never reflexively start hand-writing pptxgenjs** — that is the last-resort fallback.
 
 ---
 
-## 🛑 批量制作前：先做 2 页 showcase 定 grammar
+## Before mass production: do a 2-page showcase to lock the grammar
 
-**只要 deck ≥ 5 页，绝对不能从第 1 页直接写到最后一页。** 2026-04-22 moxt brochure 实战验证的正确顺序：
+**As long as the deck has >=5 pages, absolutely don't write straight from page 1 to the last page.** The correct sequence, validated in real-world use on the 2026-04-22 moxt brochure:
 
-1. 选 **2 个视觉差异最大的页面类型**先做 showcase（如「封面」+「情绪/引用页」，或「封面」+「产品展示页」）
-2. 截图让用户确认 grammar（masthead / 字体 / 色 / 间距 / 结构 / 中英双语比例）
-3. 方向通过了再批量推剩下 N-2 页，每页复用已建立的 grammar
-4. 全部完成后一起合成 HTML 聚合 + PDF / PPTX 衍生物
+1. Pick **the 2 page types with the largest visual difference** to do a showcase first (e.g., "cover" + "mood/quote page," or "cover" + "product showcase page")
+2. Screenshot and have the user confirm the grammar (masthead / typeface / color / spacing / structure)
+3. Once direction is approved, mass-produce the remaining N-2 pages, each reusing the established grammar
+4. After everything is done, assemble HTML aggregation + PDF / PPTX derivatives
 
-**为什么**：直接写 13 页到底 → 用户说「方向不对」= 返工 13 次。先做 2 页 showcase → 方向错 = 返工 2 次。视觉 grammar 一旦确立，后续 N 页的决策空间大幅收窄，只剩「内容怎么放进去」。
+**Why**: writing 13 pages straight to the end -> user says "wrong direction" = 13 pages of rework. Doing a 2-page showcase first -> wrong direction = 2 pages of rework. Once visual grammar is locked, the decision space for the remaining N pages narrows dramatically — only "how to fit content into it" remains.
 
-**showcase 页选择原则**：选视觉结构最不一样的两页。这两页过了 = 其他中间态都能过。
+**Showcase page selection principle**: pick the two pages with the most different visual structures. If those two pass = all the in-between pages will pass.
 
-| Deck 类型 | 推荐 showcase 页组合 |
+| Deck type | Recommended showcase combinations |
 |-----------|---------------------|
-| B2B brochure / 产品宣发 | 封面 + 内容页（理念/情感页） |
-| 品牌发布 | 封面 + 产品特色页 |
-| 数据报告 | 数据大图页 + 分析结论页 |
-| 教程课件 | 章节封页 + 具体知识点页 |
+| B2B brochure / product launch | Cover + content page (philosophy / emotional page) |
+| Brand launch | Cover + product feature page |
+| Data report | Big-data page + analysis-conclusion page |
+| Course materials | Chapter cover + specific knowledge-point page |
 
 ---
 
-## 📐 出版物 grammar 模板（moxt 实测可复用）
+## Editorial grammar template (moxt-tested, reusable)
 
-适合 B2B brochure / 产品宣发 / 长报告类 deck。每页复用这套结构 = 13 页视觉完全一致、0 返工。
+Suitable for B2B brochure / product launch / long-report decks. Every page reuses this structure = 13 pages visually consistent, 0 rework.
 
-### 每页骨架
+### Per-page skeleton
 
 ```
-┌─ masthead（顶部 strip + 横线）────────────┐
-│  [logo 22-28px] · A Product Brochure                Issue · Date · URL │
-├──────────────────────────────────────────┤
-│                                          │
-│  ── kicker（绿色短横 + uppercase 标签）   │
-│  CHAPTER XX · SECTION NAME                 │
-│                                          │
-│  H1（中文 Noto Serif SC 900）             │
-│  重点词单独上品牌主色                      │
-│                                          │
-│  English subtitle (Lora italic，副标题)   │
-│  ─────────── 分隔线 ──────────            │
-│                                          │
-│  [具体内容：双栏 60/40 / 2x2 grid / 列表] │
-│                                          │
-├──────────────────────────────────────────┤
-│ section name                     XX / total │
-└──────────────────────────────────────────┘
++-- masthead (top strip + horizontal line) ---------+
+|  [logo 22-28px] · A Product Brochure                Issue · Date · URL |
++----------------------------------------------------+
+|                                                    |
+|  -- kicker (green short bar + uppercase label)     |
+|  CHAPTER XX · SECTION NAME                         |
+|                                                    |
+|  H1 (display serif, weight 900)                    |
+|  Key words separately in brand primary color       |
+|                                                    |
+|  Subtitle (Lora italic)                            |
+|  ----------- divider line -----------              |
+|                                                    |
+|  [Concrete content: two-column 60/40 / 2x2 grid /  |
+|   list]                                            |
+|                                                    |
++----------------------------------------------------+
+| section name                     XX / total        |
++----------------------------------------------------+
 ```
 
-### 样式约定（直接抄走）
+### Style conventions (copy-paste-ready)
 
-- **H1**：中文 Noto Serif SC 900，字号 80-140px 看信息量，重点词单独上品牌主色（不要全文堆色）
-- **英文副**：Lora italic 26-46px，品牌签名词（如 "AI team"）粗体 + 主色斜体
-- **正文**：Noto Serif SC 17-21px，line-height 1.75-1.85
-- **accent 高亮**：正文里用主色加粗标注关键词，每页不超过 3 处（过多就失去锚点作用）
-- **背景**：暖米底 #FAFAFA + 极淡 radial-gradient noise（`rgba(33,33,33,0.015)`）增加纸感
+- **H1**: display serif at weight 900 (e.g., Newsreader, EB Garamond, or Playfair Display), font-size 80-140px depending on info volume; key words separately in brand primary color (don't pile colors across the whole line)
+- **Subtitle**: Lora italic 26-46px, brand signature words (e.g., "AI team") in bold + primary-color italic
+- **Body**: a humanist serif (Source Serif 4, Lora, or Newsreader) 17-21px, line-height 1.75-1.85
+- **Accent highlights**: in body text, mark key terms with primary-color bold; no more than 3 per page (more than that and you lose the anchor function)
+- **Background**: warm rice base #FAFAFA + extremely subtle radial-gradient noise (`rgba(33,33,33,0.015)`) to add a paper feel
 
-### 视觉主角必须差异化
+### The visual lead must be differentiated
 
-13 页如果全是「文字 + 一张截图」就太单调。**每页的视觉主角类型轮换**：
+If all 13 pages are "text + a screenshot," it's too monotonous. **Rotate the type of visual lead each page:**
 
-| 视觉类型 | 适合的 section |
+| Visual type | Suitable section |
 |---------|---------------|
-| 封面排版（大字 + masthead + pillar） | 首页 / 篇章封 |
-| 单角色 portrait（超大单只 momo 等） | 介绍单个概念/角色 |
-| 多角色合影 / 头像卡并排 | 团队 / 用户案例 |
-| 时间轴卡片递进 | 展示「长期关系」「演进」 |
-| 知识图谱 / 连接节点图 | 展示「协作」「流动」 |
-| Before/After 对比卡 + 中间箭头 | 展示「改变」「差异」 |
-| 产品 UI 截图 + 描边设备框 | 具体功能展示 |
-| 大引号 big-quote（半页大字） | 情绪页 / 问题页 / 引文页 |
-| 真人头像 + 引言卡（2×2 或 1×4） | 用户见证 / 使用场景 |
-| 大字封底 + URL 椭圆按钮 | CTA / 结尾 |
+| Cover typography (big type + masthead + pillar) | Cover / chapter cover |
+| Single-character portrait (oversize single momo, etc.) | Introducing a single concept / character |
+| Multi-character group photo / avatar cards in a row | Team / user case |
+| Timeline cards in progression | Showing "long-term relationship" / "evolution" |
+| Knowledge graph / connected-node diagram | Showing "collaboration" / "flow" |
+| Before/After comparison cards + middle arrow | Showing "change" / "difference" |
+| Product UI screenshot + outlined device frame | Specific feature display |
+| Big-quote (half-page huge text) | Mood / problem / quotation page |
+| Real-person avatars + quote cards (2x2 or 1x4) | User testimonials / use cases |
+| Big-type back cover + URL pill button | CTA / closing |
 
 ---
 
-## ⚠️ 常见踩坑（moxt 实战总结）
+## Common pitfalls (moxt real-world summary)
 
-### 1. Emoji 在 Chromium / Playwright 导出时不渲染
+### 1. Emojis don't render when exported via Chromium / Playwright
 
-Chromium 默认不带彩色 emoji 字体，`page.pdf()` 或 `page.screenshot()` 时 emoji 显示为空方框。
+Chromium doesn't ship a color-emoji font by default; during `page.pdf()` or `page.screenshot()`, emojis show as empty boxes.
 
-**对策**：用 Unicode 文字符号（`✦` `✓` `✕` `→` `·` `—`）替代，或直接改纯文字（「Email · 23」而不是「📧 23 emails」）。
+**Countermeasure**: use Unicode text symbols (`✦` `✓` `✕` `→` `·` `—`) instead, or just go to plain text ("Email · 23" instead of "(emoji) 23 emails").
 
-### 2. `export_deck_pdf.mjs` 报错 `Cannot find package 'playwright'`
+### 2. `export_deck_pdf.mjs` errors with `Cannot find package 'playwright'`
 
-原因：ESM 模块解析从脚本所在位置向上找 `node_modules`。脚本在 `~/.claude/skills/huashu-design/scripts/`，那里没依赖。
+Cause: ESM module resolution looks for `node_modules` upward from the script's location. The script lives in `~/.claude/skills/huashu-design/scripts/`; there are no dependencies there.
 
-**对策**：把脚本复制到 deck 项目目录（例如 `brochure/build-pdf.mjs`），在项目根跑 `npm install playwright pdf-lib`，然后 `node build-pdf.mjs --slides slides --out output/deck.pdf`。
+**Countermeasure**: copy the script into the deck project directory (e.g., `brochure/build-pdf.mjs`), in the project root run `npm install playwright pdf-lib`, then `node build-pdf.mjs --slides slides --out output/deck.pdf`.
 
-### 3. Google Fonts 没加载完就截图 → 中文显示为系统默认黑体
+### 3. Google Fonts haven't finished loading before screenshot -> text falls back to a system default sans-serif
 
-Playwright 截图/PDF 前至少 `wait-for-timeout=3500` 让 webfont 下载并 paint。或者把字体 self-host 到 `shared/fonts/` 减少网络依赖。
+Before Playwright screenshots/PDFs, set at least `wait-for-timeout=3500` to let webfonts download and paint. Or self-host fonts in `shared/fonts/` to reduce network dependency.
 
-### 4. 信息密度失衡：内容页塞太多
+### 4. Information density imbalance: content page packed too full
 
-moxt philosophy 页第一版用 2×2 = 4 段 + 底部 3 信条 = 7 块内容，挤压且重复。改成 1×3 = 3 段后呼吸感立刻回来。
+The first version of the moxt philosophy page used 2x2 = 4 paragraphs + 3 creeds at the bottom = 7 blocks of content — squeezed and repetitive. After changing to 1x3 = 3 paragraphs, the breathing room came right back.
 
-**对策**：每页控制在「1 个核心信息 + 3-4 个辅助点 + 1 个视觉主角」，超过就拆到新页。**少即是多**——观众一页看 10 秒，给他 1 个记忆点比 4 个记忆点更容易记住。
+**Countermeasure**: keep each page to "1 core message + 3-4 supporting points + 1 visual lead"; if it exceeds that, split into a new page. **Less is more** — the audience looks at a page for 10 seconds; giving them 1 memory hook is easier to remember than 4.
 
 ---
 
-## 🛑 先定架构：单文件 还是 多文件？
+## Lock the architecture first: single-file or multi-file?
 
-**这个选择是做幻灯片的第一步，错了会反复踩坑。先读完这一节再动手。**
+**This choice is the first step in making a slide deck; if you choose wrong you'll keep stepping on the same rakes. Read this section before doing anything.**
 
-### 两种架构对比
+### Two architectures compared
 
-| 维度 | 单文件 + `deck_stage.js` | **多文件 + `deck_index.html` 拼接器** |
+| Dimension | Single file + `deck_stage.js` | **Multi-file + `deck_index.html` aggregator** |
 |------|--------------------------|--------------------------------------|
-| 代码结构 | 一个 HTML，所有 slide 是 `<section>` | 每页独立 HTML，`index.html` 用 iframe 拼接 |
-| CSS 作用域 | ❌ 全局，一页的样式可能影响所有页 | ✅ 天然隔离，iframe 各自一片天 |
-| 验证粒度 | ❌ 要 JS goTo 才能切到某页 | ✅ 单页文件双击就能在浏览器看 |
-| 并行开发 | ❌ 一个文件，多 agent 改会冲突 | ✅ 多 agent 可并行做不同页，零冲突 merge |
-| 调试难度 | ❌ 一处 CSS 出错，全 deck 翻车 | ✅ 一页出错只影响自己 |
-| 内嵌交互 | ✅ 跨页共享状态很简单 | 🟡 iframe 间需 postMessage |
-| 打印 PDF | ✅ 内置 | ✅ 拼接器 beforeprint 遍历 iframe |
-| 键盘导航 | ✅ 内置 | ✅ 拼接器内置 |
+| Code structure | One HTML, every slide is a `<section>` | One HTML per page, `index.html` aggregates via iframe |
+| CSS scope | Global; one page's styles can affect all pages | Naturally isolated; each iframe is its own world |
+| Verification granularity | Need JS goTo to switch to a page | Double-click an individual page to view in the browser |
+| Parallel development | One file; multiple agents will conflict | Multiple agents can work on different pages in parallel, zero merge conflicts |
+| Debug difficulty | One CSS error breaks the whole deck | One page's error only affects that page |
+| Embedded interaction | Cross-page shared state is easy | iframes need postMessage |
+| Print PDF | Built-in | Aggregator iterates iframes on beforeprint |
+| Keyboard navigation | Built-in | Aggregator built-in |
 
-### 选哪个？（决策树）
+### Which one? (decision tree)
 
 ```
-│ 问：deck 预计有多少页？
-├── ≤10 页、需要 in-deck 动画或跨页交互、pitch deck → 单文件
-└── ≥10 页、学术讲座、课件、长 deck、多 agent 并行 → 多文件（推荐）
+| Q: how many pages will the deck have?
++-- <=10 pages, needs in-deck animation or cross-page interaction, pitch deck -> single file
+`-- >=10 pages, academic talk, course materials, long deck, multi-agent parallel -> multi-file (recommended)
 ```
 
-**默认走多文件路径**。它不是「备选」，是**长 deck 和团队协作的主路径**。原因：单文件架构的每一个优势（键盘导航、打印、scale）多文件都有，而多文件的作用域隔离和可验证性是单文件补不回来的。
+**Default to multi-file**. It's not a "fallback" — it's the **main path for long decks and team collaboration.** Reason: every advantage of single-file (keyboard navigation, printing, scaling) is also in multi-file, and multi-file's scope isolation and verifiability are things single-file can't recover.
 
-### 为什么这条规则这么硬？（真实事故记录）
+### Why this rule is so hard (a real incident log)
 
-单文件架构曾经在 AI心理学讲座 deck 制作中连踩四坑：
+The single-file architecture stepped on four rakes during the AI-psychology-lecture deck:
 
-1. **CSS 特异性覆盖**：`.emotion-slide { display: grid }` (特异性 10) 干翻 `deck-stage > section { display: none }` (特异性 2)，导致所有页同时渲染叠加。
-2. **Shadow DOM slot 规则被外层 CSS 压制**：`::slotted(section) { display: none }` 挡不住 outer rule 的覆盖，sections 不肯隐藏。
-3. **localStorage + hash 导航竞态**：刷新后不是跳到 hash 位置，而是停在 localStorage 记录的旧位置。
-4. **验证成本高**：必须 `page.evaluate(d => d.goTo(n))` 才能截某页，比直接 `goto(file://.../slides/05-X.html)` 慢一倍，还常报错。
+1. **CSS specificity override**: `.emotion-slide { display: grid }` (specificity 10) overrode `deck-stage > section { display: none }` (specificity 2), causing all pages to render stacked simultaneously.
+2. **Shadow DOM slot rules suppressed by outer CSS**: `::slotted(section) { display: none }` couldn't withstand the outer rule overriding it; sections refused to hide.
+3. **localStorage + hash navigation race**: after refresh, the page didn't jump to the hash position but stuck at the old position recorded in localStorage.
+4. **Verification cost is high**: had to do `page.evaluate(d => d.goTo(n))` to screenshot a particular page — twice as slow as `goto(file://.../slides/05-X.html)`, and frequently errored.
 
-全部根因是**单一全局命名空间**——多文件架构从物理层面把这些问题消除了。
+The root cause of all four is the **single global namespace** — multi-file architecture eliminates these problems at the physical layer.
 
 ---
 
-## 路径 A（默认）：多文件架构
+## Path A (default): multi-file architecture
 
-### 目录结构
+### Directory structure
 
 ```
-我的Deck/
-├── index.html              # 从 assets/deck_index.html 复制来，改 MANIFEST
-├── shared/
-│   ├── tokens.css          # 共享设计 token（色板/字号/常用 chrome）
-│   └── fonts.html          # <link> 引入 Google Fonts（每页 include）
-└── slides/
-    ├── 01-cover.html       # 每个文件都是完整 1920×1080 HTML
-    ├── 02-agenda.html
-    ├── 03-problem.html
-    └── ...
+MyDeck/
++-- index.html              # copied from assets/deck_index.html, edit MANIFEST
++-- shared/
+|   +-- tokens.css          # shared design tokens (palette / type scale / common chrome)
+|   `-- fonts.html          # <link> for Google Fonts (included on every page)
+`-- slides/
+    +-- 01-cover.html       # each file is a complete 1920x1080 HTML
+    +-- 02-agenda.html
+    +-- 03-problem.html
+    `-- ...
 ```
 
-### 每张 slide 的模板骨架
+### Per-slide template skeleton
 
 ```html
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <title>P05 · Chapter Title</title>
 <link href="https://fonts.googleapis.com/css2?family=..." rel="stylesheet">
 <link rel="stylesheet" href="../shared/tokens.css">
 <style>
-  /* 这一页独有的样式。用任何 class 名都不会污染别的页。*/
+  /* Styles unique to this page. Any class name here won't pollute other pages. */
   body { padding: 120px; }
   .my-thing { ... }
 </style>
 </head>
 <body>
-  <!-- 1920×1080 的内容（由 body 的 width/height 在 tokens.css 里锁定）-->
+  <!-- 1920x1080 content (body width/height locked in tokens.css) -->
   <div class="page-header">...</div>
   <div>...</div>
   <div class="page-footer">...</div>
@@ -270,62 +271,62 @@ moxt philosophy 页第一版用 2×2 = 4 段 + 底部 3 信条 = 7 块内容，�
 </html>
 ```
 
-**关键约束**：
-- `<body>` 就是画布，直接在上面布局。不要包 `<section>` 或其他 wrapper。
-- `width: 1920px; height: 1080px` 由 `shared/tokens.css` 里的 `body` 规则锁定。
-- 引 `shared/tokens.css` 共享设计 token（色板、字号、page-header/footer 等）。
-- 字体 `<link>` 每页自己写（fonts 单独 import 不贵，且保证每页独立可打开）。
+**Key constraints**:
+- `<body>` is the canvas; lay out directly on it. Don't wrap with `<section>` or another wrapper.
+- `width: 1920px; height: 1080px` is locked by the `body` rule in `shared/tokens.css`.
+- Reference `shared/tokens.css` for shared design tokens (palette, type scale, page-header/footer, etc.).
+- The font `<link>` is written per-page (importing fonts separately is cheap, and it ensures each page can be opened standalone).
 
-### 拼接器：`deck_index.html`
+### Aggregator: `deck_index.html`
 
-**直接从 `assets/deck_index.html` 复制**。你只需要改一处——`window.DECK_MANIFEST` 数组，按顺序列出所有 slide 文件名和人类可读标签：
+**Just copy from `assets/deck_index.html`**. You only need to change one place — the `window.DECK_MANIFEST` array, listing every slide's filename and human-readable label in order:
 
 ```js
 window.DECK_MANIFEST = [
-  { file: "slides/01-cover.html",    label: "封面" },
-  { file: "slides/02-agenda.html",   label: "目录" },
-  { file: "slides/03-problem.html",  label: "问题陈述" },
+  { file: "slides/01-cover.html",    label: "Cover" },
+  { file: "slides/02-agenda.html",   label: "Agenda" },
+  { file: "slides/03-problem.html",  label: "Problem statement" },
   // ...
 ];
 ```
 
-拼接器已内置：键盘导航（←/→/Home/End/数字键/P 打印）、scale + letterbox、右下计数器、localStorage 记忆、hash 跳页、打印模式（遍历 iframe 按页输出 PDF）。
+The aggregator has built in: keyboard navigation (Left/Right/Home/End/digit keys/P print), scale + letterbox, bottom-right counter, localStorage memory, hash jumping, print mode (iterates iframes and outputs PDF page-by-page).
 
-### 单页验证（这是多文件架构的杀手级优势）
+### Single-page verification (the killer advantage of multi-file architecture)
 
-每张 slide 都是独立 HTML。**做完一张就在浏览器双击打开看**：
+Every slide is an independent HTML. **Once a page is done, double-click it open in the browser:**
 
 ```bash
 open slides/05-personas.html
 ```
 
-Playwright 截图也是直接 `goto(file://.../slides/05-personas.html)`，不需要 JS 跳页，也不会被别的页的 CSS 干扰。这让「改一点验一点」的工作流成本接近零。
+Playwright screenshots also `goto(file://.../slides/05-personas.html)` directly, no JS jumping required, no interference from other pages' CSS. This makes "edit a little, verify a little" essentially zero-cost.
 
-### 并行开发
+### Parallel development
 
-把每张 slide 的任务拆给不同 agent，同时跑——HTML 文件彼此独立，merge 时没有冲突。长 deck 用这种并行方式能把制作时间压到 1/N。
+Split each slide's task to a different agent and run them simultaneously — HTML files are independent, no merge conflicts. For long decks this parallelism compresses production time to 1/N.
 
-### `shared/tokens.css` 该放什么
+### What to put in `shared/tokens.css`
 
-只放**真正跨页共用**的东西：
+Only put things **truly shared across pages**:
 
-- CSS 变量（色板、字号阶、间距阶）
-- `body { width: 1920px; height: 1080px; }` 这样的 canvas 锁定
-- `.page-header` / `.page-footer` 这种每页都用一模一样的 chrome
+- CSS variables (palette, type scale, spacing scale)
+- Canvas locks like `body { width: 1920px; height: 1080px; }`
+- `.page-header` / `.page-footer` — chrome that's identical across pages
 
-**不要**把单页的布局 class 塞进来——那会退化回单文件架构的全局污染问题。
+**Don't** drop single-page layout classes here — that regresses to the single-file global-pollution problem.
 
 ---
 
-## 路径 B（小 deck）：单文件 + `deck_stage.js`
+## Path B (small decks): single file + `deck_stage.js`
 
-适用于 ≤10 页、需要跨页共享状态（比如一个 React tweaks 面板要操控所有页）、或者做 pitch deck demo 这种要求极度紧凑的场景。
+Suitable for <=10 pages, when cross-page shared state is needed (e.g., a React tweaks panel that controls all pages), or for pitch deck demos that demand extreme compactness.
 
-### 基本用法
+### Basic usage
 
-1. 从 `assets/deck_stage.js` 读取内容，嵌入 HTML 的 `<script>`（或 `<script src="deck_stage.js">`）
-2. 在 body 里用 `<deck-stage>` 包 slide
-3. 🛑 **script 标签必须放在 `</deck-stage>` 之后**（见下方硬约束）
+1. Read the contents of `assets/deck_stage.js`, embed in HTML's `<script>` (or `<script src="deck_stage.js">`)
+2. In body, wrap slides with `<deck-stage>`
+3. The script tag must be placed after `</deck-stage>` (see hard constraints below)
 
 ```html
 <body>
@@ -339,90 +340,90 @@ Playwright 截图也是直接 `goto(file://.../slides/05-personas.html)`，不�
     </section>
   </deck-stage>
 
-  <!-- ✅ 正确：script 在 deck-stage 之后 -->
+  <!-- Correct: script after deck-stage -->
   <script src="deck_stage.js"></script>
 
 </body>
 ```
 
-### 🛑 Script 位置硬约束（2026-04-20 真实踩坑）
+### Script-position hard constraint (real failure 2026-04-20)
 
-**不能把 `<script src="deck_stage.js">` 放在 `<head>` 里。** 即使它在 `<head>` 里能定义 `customElements`，parser 在解析到 `<deck-stage>` 开始标签时就会触发 `connectedCallback`——此时子 `<section>` 还没被 parse，`_collectSlides()` 拿到空数组，counter 显示 `1 / 0`，所有页同时叠加渲染。
+**Don't put `<script src="deck_stage.js">` inside `<head>`.** Even if it can define `customElements` while in `<head>`, the parser triggers `connectedCallback` as soon as it parses the `<deck-stage>` opening tag — at that point the child `<section>`s haven't been parsed, `_collectSlides()` returns an empty array, the counter shows `1 / 0`, and all pages render stacked simultaneously.
 
-**三条合规写法**（任选其一）：
+**Three compliant ways** (pick one):
 
 ```html
-<!-- ✅ 最推荐：script 在 </deck-stage> 之后 -->
+<!-- Recommended: script after </deck-stage> -->
 </deck-stage>
 <script src="deck_stage.js"></script>
 
-<!-- ✅ 也可：script 在 head 但加 defer -->
+<!-- Also fine: script in head with defer -->
 <head><script src="deck_stage.js" defer></script></head>
 
-<!-- ✅ 也可：module 脚本天然 defer -->
+<!-- Also fine: module scripts are naturally defer -->
 <head><script src="deck_stage.js" type="module"></script></head>
 ```
 
-`deck_stage.js` 本身已内置 `DOMContentLoaded` 延迟收集防御，即使 script 放 head 也不会彻底炸掉——但 `defer` 或放 body 底部仍然是更干净的做法，避免依赖防御分支。
+`deck_stage.js` already has built-in `DOMContentLoaded`-deferred collection defenses, so even with the script in head it won't blow up entirely — but `defer` or putting it at the bottom of body is the cleaner approach, avoiding reliance on the defense branch.
 
-### ⚠️ 单文件架构的 CSS 陷阱（务必阅读）
+### Single-file architecture's CSS trap (must read)
 
-单文件架构最常见的坑——**`display` 属性被单页样式偷走**。
+The most common pitfall in single-file architecture is **the `display` property being stolen by single-page styles**.
 
-常见错误姿势 1（直接写 display: flex 到 section）：
+Common wrong pose 1 (writing `display: flex` directly on section):
 
 ```css
-/* ❌ 外部 CSS 特异性 2，覆盖了 shadow DOM 的 ::slotted(section){display:none}（也是 2）*/
+/* External CSS specificity 2, overrides shadow DOM's ::slotted(section){display:none} (also 2) */
 deck-stage > section {
-  display: flex;            /* 所有页会同时叠加渲染！ */
+  display: flex;            /* All pages render stacked simultaneously! */
   flex-direction: column;
   padding: 80px;
   ...
 }
 ```
 
-常见错误姿势 2（section 有特异性更高的 class）：
+Common wrong pose 2 (section has a higher-specificity class):
 
 ```css
-.emotion-slide { display: grid; }   /* 特异性: 10，更糟 */
+.emotion-slide { display: grid; }   /* specificity: 10, even worse */
 ```
 
-两种都会让 **所有 slide 同时叠加渲染**——counter 可能显示 `1 / 10` 假装正常，但视觉上第一页盖着第二页盖着第三页。
+Both make **all slides render stacked simultaneously** — the counter may show `1 / 10` pretending to be normal, but visually page 1 covers page 2 covers page 3.
 
-### ✅ Starter CSS（开工直接 copy，不踩坑）
+### Starter CSS (copy when starting; don't fall in the trap)
 
-**section 自身**只管「可见/不可见」；**layout（flex/grid 等）写到 `.active` 上**：
+**`section` itself** only manages "visible/invisible"; **layout (flex/grid etc.) goes on `.active`:**
 
 ```css
-/* section 只定义非 display 的通用样式 */
+/* Only define non-display common styles on section */
 deck-stage > section {
   background: var(--paper);
   padding: 80px 120px;
   overflow: hidden;
   position: relative;
-  /* ⚠️ 不要在这里写 display! */
+  /* Do NOT write display here! */
 }
 
-/* 锁死「非激活即隐藏」——特异性+权重双保险 */
+/* Lock "non-active = hidden" — specificity + weight double belt-and-braces */
 deck-stage > section:not(.active) {
   display: none !important;
 }
 
-/* 激活页才写需要的 display + layout */
+/* Only the active page declares the needed display + layout */
 deck-stage > section.active {
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
 
-/* 打印模式：所有页都要显示，覆盖 :not(.active) */
+/* Print mode: all pages should display, override :not(.active) */
 @media print {
   deck-stage > section { display: flex !important; }
   deck-stage > section:not(.active) { display: flex !important; }
 }
 ```
 
-替代方案：**把单页的 flex/grid 写到内部 wrapper `<div>` 上**，section 本身永远只是 `display: block/none` 的切换器。这是最干净的做法：
+Alternative: **put the single-page flex/grid on an inner wrapper `<div>`** and let section itself only ever toggle `display: block/none`. This is the cleanest approach:
 
 ```html
 <deck-stage>
@@ -432,11 +433,11 @@ deck-stage > section.active {
 </deck-stage>
 ```
 
-### 自定义尺寸
+### Custom dimensions
 
 ```html
 <deck-stage width="1080" height="1920">
-  <!-- 9:16 竖版 -->
+  <!-- 9:16 portrait -->
 </deck-stage>
 ```
 
@@ -444,161 +445,161 @@ deck-stage > section.active {
 
 ## Slide Labels
 
-Deck_stage 和 deck_index 都会给每页打标签（计数器显示）。给它们**更有意义**的 label：
+Both deck_stage and deck_index label every page (counter display). Give them **more meaningful** labels:
 
-**多文件**：在 `MANIFEST` 里写 `{ file, label: "04 问题陈述" }`
-**单文件**：在 section 上加 `<section data-screen-label="04 Problem Statement">`
+**Multi-file**: in `MANIFEST`, write `{ file, label: "04 Problem statement" }`
+**Single-file**: on the section, add `<section data-screen-label="04 Problem Statement">`
 
-**关键：Slide 编号从 1 开始，不要从 0**。
+**Key: slide numbers start at 1, not at 0.**
 
-用户说"slide 5"时，他指的是第 5 张，永远不是数组位置 `[4]`。人类不说 0-indexed。
+When a user says "slide 5," they mean the 5th slide, never array position `[4]`. Humans don't think 0-indexed.
 
 ---
 
 ## Speaker Notes
 
-**默认不加**，只在用户明确要求时才加。
+**Don't add by default**; only add when the user explicitly requests them.
 
-加了 speaker notes 你就可以把 slide 上的文字减少到最小，focus on impactful visuals——notes 承载完整 script。
+With speaker notes, you can reduce on-slide text to a minimum and focus on impactful visuals — the notes carry the full script.
 
-### 格式
+### Format
 
-**多文件**：在 `index.html` 的 `<head>` 里写：
+**Multi-file**: in the `<head>` of `index.html`, write:
 
 ```html
 <script type="application/json" id="speaker-notes">
 [
-  "第1张的 script...",
-  "第2张的 script...",
+  "Script for slide 1...",
+  "Script for slide 2...",
   "..."
 ]
 </script>
 ```
 
-**单文件**：同上位置。
+**Single-file**: same place.
 
-### Notes 写作要点
+### Notes writing essentials
 
-- **完整**：不是提纲，是真要讲的话
-- **对话式**：像平时说话，不是书面语
-- **对应**：数组第 N 个对应第 N 张 slide
-- **长度**：200-400 字最佳
-- **情绪线**：标注重音、停顿、强调点
+- **Complete**: not an outline; the actual words you'd speak
+- **Conversational**: how you'd actually talk, not written prose
+- **Aligned**: the Nth array entry corresponds to the Nth slide
+- **Length**: 200-400 words is best
+- **Emotional line**: mark stresses, pauses, emphasis points
 
 ---
 
-## Slide 设计模式
+## Slide Design Patterns
 
-### 1. 建立一个系统（必做）
+### 1. Establish a system (mandatory)
 
-探索完 design context 后，**先口头说你要用的系统**：
+After exploring the design context, **state the system you'll use out loud first**:
 
 ```markdown
-Deck系统：
-- 背景色：最多2种（90% 白 + 10% 深色 section divider）
-- 字型：display 用 Instrument Serif，body 用 Geist Sans
-- 节奏：section divider 用 full-bleed 彩色 + 白字，普通 slide 白底
-- 图像：hero slide 用 full-bleed 照片，data slide 用 chart
+Deck system:
+- Background colors: max 2 (90% white + 10% dark section divider)
+- Type: display in Instrument Serif, body in Geist Sans
+- Rhythm: section dividers full-bleed colored + white text, regular slides white background
+- Imagery: hero slides use full-bleed photo, data slides use chart
 
-我按这个系统做，有问题告诉我。
+I'll work to this system; tell me if anything's wrong.
 ```
 
-用户确认后再往下做。
+After the user confirms, proceed.
 
-### 2. 常用 slide layouts
+### 2. Common slide layouts
 
-- **Title slide**：纯色背景 + 巨大标题 + 副标题 + 作者/日期
-- **Section divider**：彩色背景 + 章节号 + 章节标题
-- **Content slide**：白底 + 标题 + 1-3 bullet points
-- **Data slide**：标题 + 大图表/数字 + 简短说明
-- **Image slide**：full-bleed 照片 + 底部小 caption
-- **Quote slide**：留白 + 巨大 quote + attribution
-- **Two-column**：左右对比（vs / before-after / problem-solution）
+- **Title slide**: solid background + huge title + subtitle + author/date
+- **Section divider**: colored background + chapter number + chapter title
+- **Content slide**: white background + title + 1-3 bullet points
+- **Data slide**: title + big chart/number + brief explanation
+- **Image slide**: full-bleed photo + small caption at the bottom
+- **Quote slide**: whitespace + huge quote + attribution
+- **Two-column**: left/right comparison (vs / before-after / problem-solution)
 
-一个 deck 里最多用 4-5 种 layout。
+Use at most 4-5 layouts in a single deck.
 
-### 3. Scale（再次强调）
+### 3. Scale (emphasized again)
 
-- 正文最小 **24px**，理想 28-36px
-- 标题 **60-120px**
-- Hero 字 **180-240px**
-- 幻灯片是给 10 米外看的，字要够大
+- Body text minimum **24px**, ideal 28-36px
+- Title **60-120px**
+- Hero text **180-240px**
+- Slides are seen from 10 meters away — text needs to be large enough
 
-### 4. 视觉节奏
+### 4. Visual rhythm
 
-Deck 需要 **intentional variety**：
+A deck needs **intentional variety**:
 
-- 颜色节奏：大部分白底 + 偶尔彩色 section divider + 偶尔 dark 片段
-- 密度节奏：几张 text-heavy 的 + 几张 image-heavy 的 + 几张 quote 留白
-- 字号节奏：正常标题 + 偶尔巨型 hero 文字
+- Color rhythm: mostly white background + occasional colored section divider + occasional dark sections
+- Density rhythm: a few text-heavy + a few image-heavy + a few quote-with-whitespace
+- Type-size rhythm: normal titles + occasional giant hero text
 
-**不要每张 slide 长一样**——那是 PPT 模板，不是设计。
+**Don't make every slide look the same** — that's a PPT template, not design.
 
-### 5. 空间呼吸（数据密集页必读）
+### 5. Spatial breathing (must read for data-dense pages)
 
-**新手最容易踩的坑**：把所有能放的信息都塞进一页。
+**The most common beginner trap**: cramming all available info into one page.
 
-信息密度 ≠ 有效信息传达。学术/演讲类 deck 尤其要克制：
+Information density is not effective communication. Academic / lecture decks especially need restraint:
 
-- 列表/矩阵页：不要把 N 个元素都画成同一大小。用 **主次分层**——今天要聊的 5 个放大做主角，剩下 16 个缩小做背景 hint。
-- 大数字页：数字本身是视觉主角。周围的 caption 不要超过 3 行，否则观众眼球来回跳。
-- 引用页：引语和 attribution 之间要有留白隔开，不要贴在一起。
+- List/matrix pages: don't draw all N items at the same size. Use **primary/secondary layering** — the 5 you'll cover today are large and lead, the remaining 16 are smaller as background hint.
+- Big-number pages: the number itself is the visual lead. The surrounding caption should be no more than 3 lines, otherwise the audience's eyes ping-pong.
+- Quote pages: leave whitespace between the quote and the attribution; don't squash them together.
 
-对照「数据是不是主角」「文字有没有挤在一起」两条自我审查，改到留白让你有点不安为止。
-
----
-
-## 打印为 PDF
-
-**多文件**：`deck_index.html` 已处理 `beforeprint` 事件，按页输出 PDF。
-
-**单文件**：`deck_stage.js` 同样处理。
-
-打印样式已写好，不需要额外写 `@media print` CSS。
+Self-audit against "is the data the lead?" and "is the text crammed together?" — refine until the whitespace makes you slightly uncomfortable.
 
 ---
 
-## 导出为 PPTX / PDF（自助脚本）
+## Print to PDF
 
-HTML 优先是第一公民。但用户经常需要 PPTX/PDF 交付。提供两个通用脚本，**任何多文件 deck 都能用**，位于 `scripts/` 下：
+**Multi-file**: `deck_index.html` already handles the `beforeprint` event and outputs PDF page-by-page.
 
-### `export_deck_pdf.mjs` — 导出矢量 PDF（多文件架构）
+**Single-file**: `deck_stage.js` handles the same.
+
+The print styles are written; no need to write extra `@media print` CSS.
+
+---
+
+## Export to PPTX / PDF (self-serve scripts)
+
+HTML-first is the first-class citizen. But users often need PPTX/PDF deliverables. Two general scripts are provided that **work with any multi-file deck**, located under `scripts/`:
+
+### `export_deck_pdf.mjs` — export vector PDF (multi-file architecture)
 
 ```bash
 node scripts/export_deck_pdf.mjs --slides <slides-dir> --out deck.pdf
 ```
 
-**特点**：
-- 文字**保留矢量**（可复制、可搜索）
-- 视觉 100% 保真（Playwright 内嵌 Chromium 渲染后打印）
-- **不需要改 HTML 任何一个字**
-- 每个 slide 独立 `page.pdf()`，再用 `pdf-lib` 合并
+**Features**:
+- Text **stays vector** (copyable, searchable)
+- 100% visual fidelity (Playwright's bundled Chromium renders, then prints)
+- **Doesn't require changing a single character of HTML**
+- Each slide gets its own `page.pdf()`, then `pdf-lib` merges them
 
-**依赖**：`npm install playwright pdf-lib`
+**Dependencies**: `npm install playwright pdf-lib`
 
-**限制**：PDF 不能再编辑文字——要改回到 HTML 改。
+**Limitation**: PDFs can't have text edited again — to change text, edit the HTML.
 
-### `export_deck_stage_pdf.mjs` — 单文件 deck-stage 架构专用 ⚠️
+### `export_deck_stage_pdf.mjs` — single-file deck-stage architecture only
 
-**什么时候用**：deck 是单 HTML 文件 + `<deck-stage>` web component 包裹 N 个 `<section>`（即路径 B 架构）。此时 `export_deck_pdf.mjs` 那套「每个 HTML 一次 `page.pdf()`」走不通，需要走这个专用脚本。
+**When to use**: the deck is a single HTML file + `<deck-stage>` web component wrapping N `<section>`s (Path B architecture). Here `export_deck_pdf.mjs`'s "one `page.pdf()` per HTML" approach won't work, and you need this dedicated script.
 
 ```bash
 node scripts/export_deck_stage_pdf.mjs --html deck.html --out deck.pdf
 ```
 
-**为什么不能复用 export_deck_pdf.mjs**（2026-04-20 真实踩坑记录）：
+**Why we can't reuse export_deck_pdf.mjs** (real failures, 2026-04-20):
 
-1. **Shadow DOM 赢过 `!important`**：deck-stage 的 shadow CSS 里有 `::slotted(section) { display: none }`（只 active 的那张 `display: block`）。即使在 light DOM 用 `@media print { deck-stage > section { display: block !important } }` 也压不住——`page.pdf()` 触发 print 媒体后 Chromium 最终渲染只有 active 那一张，结果**整个 PDF 只有 1 页**（当前 active slide 的重复）。
+1. **Shadow DOM beats `!important`**: deck-stage's shadow CSS contains `::slotted(section) { display: none }` (only the active one is `display: block`). Even setting `@media print { deck-stage > section { display: block !important } }` in the light DOM can't override it — after `page.pdf()` triggers print media, Chromium's final render only contains the active page, so **the entire PDF has 1 page** (a duplicate of the current active slide).
 
-2. **循环 goto 每页还是只出 1 页**：直觉解法「对每个 `#slide-N` navigate 一次再 `page.pdf({pageRanges:'1'})`」也失败——因为 print CSS 在 shadow DOM 之外也有 `deck-stage > section { display: block }` 规则被 override 后，最终渲染永远是 section 列表的第一个（不是你 navigate 到的那一页）。结果 17 次循环得到 17 张 P01 封面。
+2. **Looping goto only outputs 1 page per cycle**: the intuitive fix — "for each `#slide-N`, navigate once and `page.pdf({pageRanges:'1'})`" — also fails. Because outside shadow DOM, the print CSS rule `deck-stage > section { display: block }` is overridden, the final render is always the first section in the list (not the page you navigated to). 17 loops produce 17 copies of the P01 cover.
 
-3. **absolute 子元素跑到下一页**：即使成功让所有 section 渲染出来，section 本身若 `position: static`，其 absolute 定位的 `cover-footer`/`slide-footer` 会相对 initial containing block 定位——当 section 被 print 强制为 1080px 高度，absolute footer 可能被推到下一页（表现为 PDF 比 section 数量多 1 页，多出来的那页只含 footer 孤儿）。
+3. **absolute children jump to the next page**: even after successfully forcing all sections to render, if a section is `position: static`, its absolute `cover-footer`/`slide-footer` children position relative to the initial containing block — when the section is forced to 1080px height in print, the absolute footer can be pushed to the next page (manifesting as PDF having 1 more page than there are sections, with the extra page containing only an orphan footer).
 
-**修复策略**（脚本已实现）：
+**Fix strategy** (already implemented in the script):
 
 ```js
-// 打开 HTML 后，用 page.evaluate 把 section 从 deck-stage slot 中提出来，
-// 直接挂到 body 下一个普通 div 里，并内联 style 确保 position:relative + 固定尺寸
+// After loading HTML, use page.evaluate to lift sections out of the deck-stage slot,
+// reattach them to a normal div under body, with inline styles ensuring position:relative + fixed dimensions
 await page.evaluate(() => {
   const stage = document.querySelector('deck-stage');
   const sections = Array.from(stage.querySelectorAll(':scope > section'));
@@ -614,7 +615,7 @@ await page.evaluate(() => {
     s.style.cssText = 'width:1920px!important;height:1080px!important;display:block!important;position:relative!important;overflow:hidden!important;page-break-after:always!important;break-after:page!important;background:#F7F4EF;margin:0!important;padding:0!important;';
     container.appendChild(s);
   });
-  // 最后一页禁分页，避免尾部空白页
+  // Disable page break on the last page to avoid a trailing blank page
   sections[sections.length - 1].style.pageBreakAfter = 'auto';
   sections[sections.length - 1].style.breakAfter = 'auto';
   document.body.appendChild(container);
@@ -623,104 +624,104 @@ await page.evaluate(() => {
 await page.pdf({ width: '1920px', height: '1080px', printBackground: true, preferCSSPageSize: true });
 ```
 
-**为什么这能 work**：
-- 把 section 从 shadow DOM slot 拔到 light DOM 的普通 div——彻底绕过 `::slotted(section) { display: none }` 规则
-- 内联 `position: relative` 让 absolute 子元素相对 section 定位，不会溢出
-- `page-break-after: always` 让浏览器 print 时每 section 独立一页
-- `:last-child` 不分页避免尾部空白页
+**Why this works**:
+- Lifting sections out of the shadow DOM slot into a normal div in the light DOM completely bypasses the `::slotted(section) { display: none }` rule
+- Inline `position: relative` makes absolute children position relative to the section, so they don't overflow
+- `page-break-after: always` makes the browser print each section to its own page
+- `:last-child` no-page-break avoids a trailing blank page
 
-**用 `mdls -name kMDItemNumberOfPages` 验证时注意**：macOS 的 Spotlight metadata 有缓存，PDF 重写后要跑 `mdimport file.pdf` 强制刷新，否则显示旧的页数。用 `pdfinfo` 或 `pdftoppm` 数文件数才是真数。
+**Note when verifying with `mdls -name kMDItemNumberOfPages`**: macOS Spotlight metadata is cached; after rewriting a PDF you must run `mdimport file.pdf` to force a refresh, otherwise it shows the old page count. Use `pdfinfo` or `pdftoppm` to count files for a real count.
 
 ---
 
-### `export_deck_pptx.mjs` — 导出可编辑 PPTX
+### `export_deck_pptx.mjs` — export editable PPTX
 
 ```bash
-# 唯一模式：文本框原生可编辑（字体会回落到系统字体）
+# Single mode: text frames are natively editable (fonts may fall back to system fonts)
 node scripts/export_deck_pptx.mjs --slides <dir> --out deck.pptx
 ```
 
-工作原理：`html2pptx` 逐元素读 computedStyle 把 DOM 翻译成 PowerPoint 对象（text frame / shape / picture）。文字变成真文本框，PPT 里双击即可编辑。
+How it works: `html2pptx` reads computedStyle element-by-element and translates DOM into PowerPoint objects (text frame / shape / picture). Text becomes real text frames — double-click to edit in PPT.
 
-**硬性约束**（HTML 必须满足，否则该页 skip，详细说明见 `references/editable-pptx.md`）：
-- 所有文字必须在 `<p>`/`<h1>`-`<h6>`/`<ul>`/`<ol>` 里（禁止裸文本 div）
-- `<p>`/`<h*>` 标签自身不能有 background/border/shadow（放外层 div）
-- 不用 `::before`/`::after` 插入装饰文字（伪元素提不出来）
-- inline 元素（span/em/strong）不能有 margin
-- 不用 CSS gradient（不可渲染）
-- div 不用 `background-image`（用 `<img>`）
+**Hard constraints** (HTML must satisfy these or the page is skipped; full details in `references/editable-pptx.md`):
+- All text must be inside `<p>`/`<h1>`-`<h6>`/`<ul>`/`<ol>` (no naked-text divs)
+- `<p>`/`<h*>` themselves cannot have background/border/shadow (place those on an outer div)
+- Don't use `::before`/`::after` to insert decorative text (pseudo-elements can't be lifted)
+- inline elements (span/em/strong) cannot have margin
+- Don't use CSS gradient (not renderable)
+- div cannot use `background-image` (use `<img>`)
 
-脚本已内置**自动预处理器**——把 "叶子 div 里的裸文本" 自动包成 `<p>`（保留 class）。这解决了最常见的违规（裸文本）。但其他违规（p 上有 border、span 上有 margin 等）仍需 HTML 源头合规。
+The script has a built-in **automatic preprocessor** — it auto-wraps "naked text inside leaf divs" into `<p>` (preserving class). This handles the most common violation (naked text). But other violations (border on p, margin on span, etc.) still require source HTML compliance.
 
-**字体回落 caveat**：
-- Playwright 用 webfont 测量 text-box 尺寸；PowerPoint/Keynote 用本机字体渲染
-- 两者不同时会有**溢出或错位**——每页都要肉眼过
-- 建议目标机器装好 HTML 里用的字体，或 fallback 到 `system-ui`
+**Font-fallback caveat**:
+- Playwright uses webfonts to measure text-box dimensions; PowerPoint/Keynote renders with native fonts
+- When they differ, you get **overflow or misalignment** — every page must be eyeballed
+- Recommend installing the HTML's fonts on the target machine, or fallback to `system-ui`
 
-**视觉优先场景不要走这条路径** → 改用 `export_deck_pdf.mjs` 出 PDF。PDF 视觉 100% 保真、矢量、跨平台、文字可搜——是视觉优先 deck 的真正归宿，不是什么「不可编辑的妥协」。
+**Don't take this path for visual-priority scenarios** -> use `export_deck_pdf.mjs` to make a PDF instead. PDF has 100% visual fidelity, vector, cross-platform, searchable text — it's the true home for visual-priority decks, not some "non-editable compromise."
 
-### 从一开始就让 HTML 对导出友好
+### Make HTML export-friendly from the start
 
-对性能最稳的 deck：**从写 HTML 时就按 editable 的 4 条硬约束写**。这样 `export_deck_pptx.mjs` 可以直接全部 pass。额外成本不大：
+For the most reliable deck performance: **write HTML to the editable 4 hard constraints from the start**. Then `export_deck_pptx.mjs` can pass everything directly. The extra cost is small:
 
 ```html
-<!-- ❌ 不好 -->
-<div class="title">关键发现</div>
+<!-- Bad -->
+<div class="title">Key findings</div>
 
-<!-- ✅ 好（p 包裹，class 继承） -->
-<p class="title">关键发现</p>
+<!-- Good (wrap in p, class inherited) -->
+<p class="title">Key findings</p>
 
-<!-- ❌ 不好（border 在 p 上） -->
+<!-- Bad (border on p) -->
 <p class="stat" style="border-left: 3px solid red;">41%</p>
 
-<!-- ✅ 好（border 在外层 div） -->
+<!-- Good (border on outer div) -->
 <div class="stat-wrap" style="border-left: 3px solid red;">
   <p class="stat">41%</p>
 </div>
 ```
 
-### 何时选哪个
+### When to choose which
 
-| 场景 | 推荐 |
+| Scenario | Recommendation |
 |------|------|
-| 给主办方/档案存档 | **PDF**（通用、高保真、文字可搜） |
-| 发给协作者让他们微调文字 | **PPTX editable**（接受字体回落） |
-| 要现场演讲、不改内容 | **PDF**（矢量保真，跨平台） |
-| HTML 是首选呈现媒介 | 直接浏览器播放，导出只是备份 |
+| For an organizer / archival storage | **PDF** (universal, high fidelity, searchable text) |
+| Sending to collaborators for text tweaks | **PPTX editable** (accept font fallback) |
+| Live presenting, no content edits | **PDF** (vector fidelity, cross-platform) |
+| HTML is the primary presentation medium | Just play it in the browser; export is just a backup |
 
-## 导出为可编辑 PPTX 的深度路径（仅长期项目）
+## The deep path to editable PPTX export (long-term projects only)
 
-如果你的 deck 会长期维护、反复修改、团队协作——建议**一开始就按 html2pptx 约束写 HTML**，这样 `export_deck_pptx.mjs` 可以直接全部 pass。详见 `references/editable-pptx.md`（4 条硬约束 + HTML 模板 + 常见错误速查 + 已有视觉稿的 fallback 流程）。
-
----
-
-## 常见问题
-
-**多文件：iframe 里的页打不开 / 白屏**
-→ 检查 `MANIFEST` 的 `file` 路径是否相对 `index.html` 正确。用浏览器 DevTools 看 iframe 的 src 能否直接访问。
-
-**多文件：某页样式和别页冲突**
-→ 不可能（iframe 隔离）。如果感觉冲突，那是缓存——Cmd+Shift+R 强刷。
-
-**单文件：多 slide 同时渲染叠加**
-→ CSS 特异性问题。看上面「单文件架构的 CSS 陷阱」一节。
-
-**单文件：缩放看起来不对**
-→ 检查是否所有 slide 直接挂在 `<deck-stage>` 下作为 `<section>`。中间不能包 `<div>`。
-
-**单文件：想跳到特定 slide**
-→ URL 加 hash：`index.html#slide-5` 跳到第 5 张。
-
-**两种架构都适用：字在不同屏幕下位置不一致**
-→ 用固定尺寸（1920×1080）和 `px` 单位，不要用 `vw`/`vh` 或 `%`。缩放统一处理。
+If your deck will be maintained long-term, edited repeatedly, and worked on by a team — recommend **writing HTML to html2pptx constraints from the start**, so `export_deck_pptx.mjs` can pass everything directly. See `references/editable-pptx.md` for details (4 hard constraints + HTML template + common-error cheatsheet + fallback flow for existing visual drafts).
 
 ---
 
-## 验证检查清单（做完 deck 必过）
+## FAQ
 
-1. [ ] 浏览器直接打开 `index.html`（或主 HTML），检查首页无破图、字体已加载
-2. [ ] 按 → 键翻到每一页，没有空白页、没有布局错位
-3. [ ] 按 P 键打印预览，每页恰好一张 A4（或 1920×1080）且无裁切
-4. [ ] 随机选 3 页 Cmd+Shift+R 强刷，localStorage 记忆正常工作
-5. [ ] Playwright 批量截图（单页架构：遍历 `slides/*.html`；单文件架构：用 goTo 切换），人工肉眼过一遍
-6. [ ] 搜一下 `TODO` / `placeholder` 残留，确认都清理了
+**Multi-file: a page in iframe won't open / blank**
+-> Check whether the `MANIFEST`'s `file` path is correct relative to `index.html`. Use browser DevTools to see whether the iframe's src is directly accessible.
+
+**Multi-file: one page's styles conflict with another's**
+-> Impossible (iframes are isolated). If it feels like a conflict, it's caching — Cmd+Shift+R hard refresh.
+
+**Single-file: multiple slides render stacked**
+-> CSS specificity issue. See the "Single-file architecture's CSS trap" section above.
+
+**Single-file: scaling looks wrong**
+-> Check whether all slides are direct children of `<deck-stage>` as `<section>`. There must be no `<div>` wrapper in between.
+
+**Single-file: want to jump to a specific slide**
+-> Add a hash to the URL: `index.html#slide-5` jumps to the 5th slide.
+
+**Both architectures: text positions inconsistent across screens**
+-> Use fixed dimensions (1920x1080) and `px` units; don't use `vw`/`vh` or `%`. Scaling is handled centrally.
+
+---
+
+## Verification checklist (must pass before deck completion)
+
+1. [ ] Open `index.html` (or main HTML) directly in browser; check the cover has no broken images and fonts have loaded
+2. [ ] Press the right-arrow key through every page; no blank pages, no layout breaks
+3. [ ] Press P for print preview; each page is exactly one A4 (or 1920x1080) with no cropping
+4. [ ] Pick 3 random pages, Cmd+Shift+R hard-refresh, localStorage memory works correctly
+5. [ ] Playwright batch screenshot (single-page architecture: iterate `slides/*.html`; single-file: switch via goTo), eyeball them
+6. [ ] Search for `TODO` / `placeholder` leftovers; confirm they're cleaned up
